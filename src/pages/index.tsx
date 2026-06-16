@@ -6,9 +6,9 @@ import styles from './index.module.css';
 
 const topics = [
   {
-    title: '개요',
-    description: '유통 시스템의 전체 흐름과 ERP, WMS, OMS, TMS, POS의 역할을 먼저 잡습니다.',
-    to: '/docs/intro',
+    title: 'ERP',
+    description: '기준정보, 매입·매출, 정산, 여신, 마감, WMS 연동까지 ERP의 역할을 정리합니다.',
+    to: '/docs/erp/overview',
   },
   {
     title: '기준정보',
@@ -17,7 +17,7 @@ const topics = [
   },
   {
     title: '주문·판매',
-    description: 'OMS, 주문 상태, 취소, 부분 취소, 재고 예약, POS, 매출 확정 흐름을 봅니다.',
+    description: 'OMS, 주문 상태, 취소, 부분 취소, 재고 예약, POS, 판매 확정 흐름을 봅니다.',
     to: '/docs/order-sales/oms',
   },
   {
@@ -37,7 +37,7 @@ const topics = [
   },
   {
     title: '정산·마감',
-    description: '매출/매입 정산, 결제 대사, 미수금, 플랫폼 수수료, 세금계산서, 일마감과 월마감을 정리합니다.',
+    description: '매출/매입 정산, 결제 대사, 미수금, 수수료, 세금계산서, 일마감과 월마감을 정리합니다.',
     to: '/docs/settlement-closing/settlement',
   },
   {
@@ -53,33 +53,12 @@ const topics = [
 ];
 
 const recommendations = [
+  {label: 'ERP 개요', to: '/docs/erp/overview'},
   {label: 'WMS 출고 프로세스', to: '/docs/wms/outbound'},
   {label: '재고 수불부', to: '/docs/inventory/stock-ledger'},
   {label: '재고 차감 타이밍', to: '/docs/dev-notes/inventory-deduction-timing'},
   {label: '상태값 설계', to: '/docs/dev-notes/status-design'},
-  {label: '배송 프로세스', to: '/docs/delivery-return/delivery-process'},
-  {label: '멱등성', to: '/docs/integration/idempotency'},
-];
-
-const updates = [
-  {
-    month: '2026년 6월',
-    title: '문서 UI와 업데이트 노트 추가',
-    description: '문서 본문, Mermaid, callout, 사이드바 포커스를 다듬고 월별 업데이트 노트를 추가했습니다.',
-    to: '/docs/update-notes/2026-06',
-  },
-  {
-    month: '2026년 5월',
-    title: '상품코드, 주문 취소, POS 보강',
-    description: '상품코드/바코드, 주문 취소, 부분 취소, POS, 피킹·검수·패킹 문서를 실무형으로 보강했습니다.',
-    to: '/docs/update-notes/2026-05',
-  },
-  {
-    month: '2026년 4월',
-    title: '출고와 재고 설계 심화',
-    description: 'WMS 출고, 재고 수불부, PDA 오프라인, 상태 설계, 재고 차감 타이밍을 깊게 정리했습니다.',
-    to: '/docs/update-notes/2026-04',
-  },
+  {label: '업데이트 노트', to: '/docs/update-notes/overview'},
 ];
 
 function TopicCard({title, description, to}: (typeof topics)[number]) {
@@ -87,16 +66,6 @@ function TopicCard({title, description, to}: (typeof topics)[number]) {
     <Link className={styles.card} to={to}>
       <strong>{title}</strong>
       <span>{description}</span>
-    </Link>
-  );
-}
-
-function UpdateCard({month, title, description, to}: (typeof updates)[number]) {
-  return (
-    <Link className={styles.updateCard} to={to}>
-      <span className={styles.updateMonth}>{month}</span>
-      <strong>{title}</strong>
-      <p>{description}</p>
     </Link>
   );
 }
@@ -122,8 +91,8 @@ export default function Home(): JSX.Element {
               <Link className="button button--primary button--lg" to="/docs/intro">
                 유통 시스템 전체 흐름부터 읽기
               </Link>
-              <Link className="button button--secondary button--lg" to="/docs/update-notes/overview">
-                업데이트 노트 보기
+              <Link className="button button--secondary button--lg" to="/docs/erp/overview">
+                ERP 개요 보기
               </Link>
             </div>
           </div>
@@ -143,23 +112,6 @@ export default function Home(): JSX.Element {
                 <TopicCard key={topic.title} {...topic} />
               ))}
             </div>
-          </div>
-        </section>
-
-        <section className={styles.updateBand}>
-          <div className="container">
-            <div className={styles.sectionHeader}>
-              <Heading as="h2">최근 업데이트</Heading>
-              <p>문서 구조, 실무 설명, 다이어그램, UI 개선 내역을 월별로 기록합니다.</p>
-            </div>
-            <div className={styles.updateGrid}>
-              {updates.map((item) => (
-                <UpdateCard key={item.to} {...item} />
-              ))}
-            </div>
-            <Link className={styles.updateMore} to="/docs/update-notes/overview">
-              전체 업데이트 노트 보기
-            </Link>
           </div>
         </section>
 

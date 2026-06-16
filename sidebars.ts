@@ -181,15 +181,7 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: '업데이트 노트',
       link: {type: 'doc', id: 'update-notes/overview'},
-      items: [
-        'update-notes/overview',
-        'update-notes/2026-01',
-        'update-notes/2026-02',
-        'update-notes/2026-03',
-        'update-notes/2026-04',
-        'update-notes/2026-05',
-        'update-notes/2026-06',
-      ],
+      items: ['update-notes/overview'],
     },
     {
       type: 'category',

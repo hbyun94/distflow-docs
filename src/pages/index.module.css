@@ -100,76 +100,15 @@
 }
 
 .ctaBand,
-.recommendBand,
-.updateBand {
+.recommendBand {
   padding: 48px 0 56px;
   background: rgba(255, 255, 255, 0.42);
   border-top: 0;
 }
 
 .ctaBand p,
-.recommendBand p,
-.updateBand p {
+.recommendBand p {
   max-width: 840px;
-}
-
-.updateBand {
-  background: linear-gradient(180deg, rgba(245, 247, 249, 0), rgba(255, 255, 255, 0.5));
-}
-
-.updateGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.updateCard {
-  display: flex;
-  min-height: 172px;
-  flex-direction: column;
-  gap: 10px;
-  padding: 22px;
-  color: inherit;
-  border: 1px solid var(--dist-border);
-  border-radius: 10px;
-  background: var(--dist-surface);
-  box-shadow: 0 10px 28px rgba(24, 45, 56, 0.06);
-  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
-}
-
-.updateCard:hover {
-  color: inherit;
-  text-decoration: none;
-  border-color: var(--ifm-color-primary);
-  box-shadow: 0 16px 34px rgba(24, 45, 56, 0.1);
-  transform: translateY(-2px);
-}
-
-.updateMonth {
-  width: fit-content;
-  padding: 4px 8px;
-  border: 1px solid var(--dist-border);
-  border-radius: 999px;
-  background: var(--dist-surface-soft);
-  color: var(--dist-text-muted);
-  font-size: 0.86rem;
-  font-weight: 800;
-}
-
-.updateCard strong {
-  font-size: 1.1rem;
-}
-
-.updateCard p {
-  margin: 0;
-  color: var(--dist-text-muted);
-  line-height: 1.65;
-}
-
-.updateMore {
-  display: inline-flex;
-  margin-top: 18px;
-  font-weight: 800;
 }
 
 .recommendList {
@@ -206,9 +145,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .updateGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 640px) {
@@ -237,10 +173,6 @@
   }
 
   .grid {
-    grid-template-columns: 1fr;
-  }
-
-  .updateGrid {
     grid-template-columns: 1fr;
   }
 
