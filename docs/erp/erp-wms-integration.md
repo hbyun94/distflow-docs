@@ -1,33 +1,45 @@
 ---
 title: ERP-WMS 연동
-description: ERP와 WMS가 주문, 기준정보, 실적을 주고받는 방식
+description: ERP와 WMS 사이 기준정보, 입출고, 재고 실적을 연결하는 방식
 sidebar_label: ERP-WMS 연동
 ---
 
 # ERP-WMS 연동
 
-## 개념 설명
+ERP-WMS 연동은 ERP의 기준정보와 업무 지시를 WMS로 전달하고, WMS의 현장 실행 결과를 ERP로 되돌려 보내는 흐름입니다.
 
-ERP-WMS 연동은 기준정보와 작업 지시를 WMS로 보내고, 입출고 실적을 ERP로 되돌려주는 흐름입니다. 양쪽 시스템의 역할이 겹치지 않도록 경계를 정하는 것이 핵심입니다.
+## 연동 대상
 
-## 왜 필요한가
+| 방향 | 데이터 |
+| --- | --- |
+| ERP -> WMS | 상품, 거래처, 창고, 발주, 출고 요청 |
+| WMS -> ERP | 입고 실적, 출고 실적, 재고 조정, 실사 결과 |
 
-ERP가 모든 창고 작업을 직접 처리하면 현장 속도를 따라가기 어렵고, WMS만으로는 매입/매출/정산 기준을 관리하기 어렵습니다. 두 시스템은 서로의 강점을 나눠 가져야 합니다.
+## 업무 흐름
 
-## 실무 흐름
+```mermaid
+sequenceDiagram
+  participant ERP
+  participant IF as 인터페이스
+  participant WMS
 
-ERP에서 상품, 거래처, 발주, 주문을 WMS로 전송합니다. WMS는 피킹, 검수, 확정을 수행하고 실적을 ERP에 전송합니다.
+  ERP->>IF: 기준정보/출고요청 생성
+  IF->>WMS: WMS 수신
+  WMS->>WMS: 피킹/검수/입출고 처리
+  WMS->>IF: 입출고 실적 전송
+  IF->>ERP: 매입/매출/재고 반영
+```
 
-## 개발자가 주의할 점
+## 설계 시 주의사항
 
-연동은 한 번만 성공하면 되는 작업이 아닙니다. 중복 수신, 지연 수신, 부분 실패, 재전송을 모두 고려해야 합니다.
-
-## 예시
-
-ERP 주문 100개가 WMS로 내려갔지만 98개만 출고되면 ERP는 주문 전체 완료가 아니라 부분 출고 상태를 표현해야 합니다.
+- ERP와 WMS의 상품코드가 다를 수 있으므로 코드 매핑을 관리합니다.
+- WMS 작업 성공과 ERP 전송 성공을 분리합니다.
+- 중복 실적 전송을 막기 위해 문서번호와 라인번호를 unique key로 관리합니다.
+- 실패한 연동은 재처리할 수 있게 메시지 상태와 에러를 남깁니다.
 
 ## 관련 문서 링크
 
-- [WMS 개요](../wms/overview.md)
+- [ERP 개요](./overview.md)
+- [ERP 기준정보](./master-data.md)
 - [출고 프로세스](../wms/outbound.md)
-- [API 설계](../dev-notes/api-design.md)
+- [인터페이스 테이블](../integration/interface-table.md)
