@@ -65,6 +65,7 @@ const config: Config = {
       title: 'DistFlow',
       items: [
         {to: '/docs/intro', label: '개요', position: 'left', activeBaseRegex: '/docs/intro'},
+        {to: '/docs/erp/overview', label: 'ERP', position: 'left', activeBasePath: 'docs/erp'},
         {to: '/docs/master-data/overview', label: '기준정보', position: 'left', activeBasePath: 'docs/master-data'},
         {to: '/docs/order-sales/oms', label: '주문·판매', position: 'left', activeBasePath: 'docs/order-sales'},
         {to: '/docs/wms/overview', label: '물류·창고', position: 'left', activeBaseRegex: '/docs/(wms|pda)/'},
@@ -91,6 +92,7 @@ const config: Config = {
         {
           title: '문서',
           items: [
+            {label: 'ERP 개요', to: '/docs/erp/overview'},
             {label: '배송 프로세스', to: '/docs/delivery-return/delivery-process'},
             {label: '반품 프로세스', to: '/docs/delivery-return/return-process'},
             {label: '인터페이스 테이블', to: '/docs/integration/interface-table'},
