@@ -1,10 +1,11 @@
 import {promises as fs} from 'node:fs';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {
   GEMINI_EMBEDDING_DIMENSIONS,
   GEMINI_EMBEDDING_MODEL,
-  embedTexts,
+  embedText,
 } from '../shared/geminiEmbedding.js';
 import {
   collectMarkdownFiles,
@@ -16,10 +17,13 @@ import {
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const docsRoot = path.join(projectRoot, 'docs');
 const outputPath = path.join(projectRoot, 'static', 'vector-index.json');
-const MIN_CHUNK_LENGTH = 250;
-const TARGET_CHUNK_LENGTH = 1100;
-const MAX_CHUNK_LENGTH = 1400;
-const CHUNK_OVERLAP = 120;
+const partialOutputPath = path.join(projectRoot, 'static', 'vector-index.partial.json');
+export const MIN_CHUNK_LENGTH = 400;
+export const TARGET_CHUNK_LENGTH = 1900;
+export const MAX_CHUNK_LENGTH = 2400;
+export const CHUNK_OVERLAP = 180;
+export const EMBEDDING_REQUEST_DELAY_MS = 5000;
+export const RATE_LIMIT_RETRY_DELAYS_MS = [5000, 15000, 30000, 60000];
 
 async function loadLocalEnv() {
   for (const filename of ['.env', '.dev.vars']) {
@@ -131,6 +135,10 @@ function deriveKeywords(metadata) {
   ];
 }
 
+function createContentHash(id, content) {
+  return createHash('sha256').update(`${id}\0${content}`).digest('hex');
+}
+
 export async function buildVectorChunks() {
   const files = (await collectMarkdownFiles(docsRoot)).sort();
   const chunks = [];
@@ -142,8 +150,9 @@ export async function buildVectorChunks() {
     const keywords = deriveKeywords(metadata);
 
     documentChunks.forEach((content, chunkIndex) => {
+      const id = `${metadata.id}-${String(chunkIndex + 1).padStart(3, '0')}`;
       chunks.push({
-        id: `${metadata.id}-${String(chunkIndex + 1).padStart(3, '0')}`,
+        id,
         title: metadata.title,
         path: metadata.path,
         category: metadata.category,
@@ -152,6 +161,7 @@ export async function buildVectorChunks() {
         content,
         excerpt: createExcerpt(content, chunkIndex === 0 ? metadata.description : ''),
         keywords,
+        contentHash: createContentHash(id, content),
       });
     });
   }
@@ -159,7 +169,106 @@ export async function buildVectorChunks() {
   return chunks;
 }
 
-export async function generateVectorIndex({apiKey, embedder = embedTexts} = {}) {
+async function readVectorIndex(filePath) {
+  try {
+    const data = JSON.parse(await fs.readFile(filePath, 'utf8'));
+    if (
+      data.model !== GEMINI_EMBEDDING_MODEL ||
+      data.dimensions !== GEMINI_EMBEDDING_DIMENSIONS ||
+      !Array.isArray(data.chunks)
+    ) {
+      return undefined;
+    }
+    return data;
+  } catch (error) {
+    if (error.code === 'ENOENT' || error instanceof SyntaxError) return undefined;
+    throw error;
+  }
+}
+
+function createEmbeddingCache(...indexes) {
+  const cache = new Map();
+  for (const index of indexes) {
+    for (const chunk of index?.chunks || []) {
+      const contentHash =
+        typeof chunk.contentHash === 'string'
+          ? chunk.contentHash
+          : typeof chunk.id === 'string' && typeof chunk.content === 'string'
+            ? createContentHash(chunk.id, chunk.content)
+            : undefined;
+      if (
+        typeof chunk.id === 'string' &&
+        typeof contentHash === 'string' &&
+        Array.isArray(chunk.embedding) &&
+        chunk.embedding.length === GEMINI_EMBEDDING_DIMENSIONS
+      ) {
+        cache.set(`${chunk.id}:${contentHash}`, chunk.embedding);
+      }
+    }
+  }
+  return cache;
+}
+
+function createIndexFile(chunks) {
+  return {
+    model: GEMINI_EMBEDDING_MODEL,
+    dimensions: GEMINI_EMBEDDING_DIMENSIONS,
+    generatedAt: new Date().toISOString(),
+    chunks,
+  };
+}
+
+async function writeJson(filePath, data) {
+  await fs.mkdir(path.dirname(filePath), {recursive: true});
+  await fs.writeFile(filePath, `${JSON.stringify(data)}\n`, 'utf8');
+}
+
+function sleep(milliseconds) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+async function embedWithRetry({
+  apiKey,
+  chunk,
+  embedder,
+  retryDelays,
+  sleeper,
+}) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await embedder({
+        apiKey,
+        taskType: 'RETRIEVAL_DOCUMENT',
+        title: chunk.title,
+        text: [
+          `제목: ${chunk.title}`,
+          `카테고리: ${chunk.category}`,
+          `키워드: ${chunk.keywords.join(', ')}`,
+          `내용: ${chunk.content}`,
+        ].join('\n'),
+      });
+    } catch (error) {
+      const retryDelay = retryDelays[attempt];
+      if (error?.status !== 429 || retryDelay === undefined) throw error;
+
+      console.warn(
+        `429 quota 제한 감지. ${Math.round(retryDelay / 1000)}초 후 재시도 ` +
+          `(${attempt + 1}/${retryDelays.length})`,
+      );
+      await sleeper(retryDelay);
+    }
+  }
+}
+
+export async function generateVectorIndex({
+  apiKey,
+  embedder = embedText,
+  requestDelayMs = EMBEDDING_REQUEST_DELAY_MS,
+  retryDelays = RATE_LIMIT_RETRY_DELAYS_MS,
+  sleeper = sleep,
+  indexOutputPath = outputPath,
+  checkpointPath = partialOutputPath,
+} = {}) {
   if (!apiKey) {
     throw new Error(
       'GEMINI_API_KEY가 설정되지 않았습니다. .env 또는 .dev.vars에 키를 설정한 뒤 다시 실행하세요.',
@@ -167,36 +276,59 @@ export async function generateVectorIndex({apiKey, embedder = embedTexts} = {}) 
   }
 
   const chunks = await buildVectorChunks();
-  console.log(`${chunks.length}개 문서 chunk의 embedding을 생성합니다.`);
+  const [existingIndex, partialIndex] = await Promise.all([
+    readVectorIndex(indexOutputPath),
+    readVectorIndex(checkpointPath),
+  ]);
+  const embeddingCache = createEmbeddingCache(existingIndex, partialIndex);
+  const completedChunks = [];
+  let createdCount = 0;
+  let reusedCount = 0;
 
-  const embeddings = await embedder({
-    apiKey,
-    taskType: 'RETRIEVAL_DOCUMENT',
-    inputs: chunks.map((chunk) => ({
-      title: chunk.title,
-      text: [
-        `제목: ${chunk.title}`,
-        `카테고리: ${chunk.category}`,
-        `키워드: ${chunk.keywords.join(', ')}`,
-        `내용: ${chunk.content}`,
-      ].join('\n'),
-    })),
-  });
-
-  const vectorIndex = {
-    model: GEMINI_EMBEDDING_MODEL,
-    dimensions: GEMINI_EMBEDDING_DIMENSIONS,
-    generatedAt: new Date().toISOString(),
-    chunks: chunks.map((chunk, index) => ({
-      ...chunk,
-      embedding: embeddings[index],
-    })),
-  };
-
-  await fs.mkdir(path.dirname(outputPath), {recursive: true});
-  await fs.writeFile(outputPath, `${JSON.stringify(vectorIndex)}\n`, 'utf8');
   console.log(
-    `Generated ${vectorIndex.chunks.length} chunks at ${path.relative(projectRoot, outputPath)}.`,
+    `${chunks.length}개 문서 chunk를 처리합니다. ` +
+      `요청 간격 ${requestDelayMs / 1000}초, 최대 재시도 ${retryDelays.length}회.`,
+  );
+
+  for (let index = 0; index < chunks.length; index += 1) {
+    const chunk = chunks[index];
+    const progress = `${index + 1}/${chunks.length}`;
+    const cachedEmbedding = embeddingCache.get(`${chunk.id}:${chunk.contentHash}`);
+
+    if (cachedEmbedding) {
+      reusedCount += 1;
+      completedChunks.push({...chunk, embedding: cachedEmbedding});
+      console.log(`${progress} 기존 embedding 재사용`);
+      continue;
+    }
+
+    if (createdCount > 0 && requestDelayMs > 0) {
+      console.log(`${progress} 요청 전 ${requestDelayMs / 1000}초 대기`);
+      await sleeper(requestDelayMs);
+    }
+
+    console.log(`${progress} embedding 생성 중`);
+    const embedding = await embedWithRetry({
+      apiKey,
+      chunk,
+      embedder,
+      retryDelays,
+      sleeper,
+    });
+    createdCount += 1;
+    completedChunks.push({...chunk, embedding});
+
+    await writeJson(checkpointPath, createIndexFile(completedChunks));
+    console.log(`${progress} 완료 · partial 저장`);
+  }
+
+  const vectorIndex = createIndexFile(completedChunks);
+  await writeJson(indexOutputPath, vectorIndex);
+  await fs.rm(checkpointPath, {force: true});
+  console.log(
+    `Generated ${vectorIndex.chunks.length} chunks at ` +
+      `${path.relative(projectRoot, indexOutputPath)}. ` +
+      `새로 생성 ${createdCount}개, 재사용 ${reusedCount}개.`,
   );
   return vectorIndex;
 }
@@ -204,7 +336,14 @@ export async function generateVectorIndex({apiKey, embedder = embedTexts} = {}) 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   await loadLocalEnv();
   try {
-    await generateVectorIndex({apiKey: process.env.GEMINI_API_KEY});
+    const configuredDelay = Number(process.env.VECTOR_EMBEDDING_DELAY_MS);
+    await generateVectorIndex({
+      apiKey: process.env.GEMINI_API_KEY,
+      requestDelayMs:
+        Number.isFinite(configuredDelay) && configuredDelay >= 0
+          ? configuredDelay
+          : EMBEDDING_REQUEST_DELAY_MS,
+    });
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;

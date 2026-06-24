@@ -39,6 +39,7 @@ export interface VectorChunk {
   content: string;
   excerpt: string;
   keywords: string[];
+  contentHash?: string;
   embedding: number[];
 }
 

@@ -52,7 +52,15 @@ flowchart TD
 npm run generate:vector-index
 ```
 
-스크립트는 `.env` 또는 `.dev.vars`의 `GEMINI_API_KEY`를 읽고 `docs`의 MD/MDX 문서를 heading과 800~1,500자 내외 기준으로 나눈다. 생성 결과는 `static/vector-index.json`이며 배포 후 `/vector-index.json`으로 제공된다.
+스크립트는 `.env` 또는 `.dev.vars`의 `GEMINI_API_KEY`를 읽고 `docs`의 MD/MDX 문서를 heading과 1,500~2,500자 내외 기준으로 나눈다. 생성 결과는 `static/vector-index.json`이며 배포 후 `/vector-index.json`으로 제공된다.
+
+Embedding 요청은 기본 5초 간격으로 순차 실행한다. 간격은 밀리초 단위 환경변수로 조절할 수 있다.
+
+```text
+VECTOR_EMBEDDING_DELAY_MS=5000
+```
+
+429 quota 응답은 5초, 15초, 30초, 60초 exponential backoff로 재시도한다. 성공한 chunk는 매번 `static/vector-index.partial.json`에 저장하므로 중단 후 같은 명령을 실행하면 이어서 진행한다. 기존 `vector-index.json` 또는 partial 파일에서 `id`와 content hash가 같은 embedding은 재사용한다. partial 파일은 Git에서 제외되고 전체 완료 시 자동 삭제된다.
 
 Embedding API 비용과 쿼터를 불필요하게 사용하지 않도록 `prebuild`에는 연결하지 않았다. 문서가 변경됐을 때만 수동으로 재생성하고 변경된 JSON을 함께 커밋한다.
 

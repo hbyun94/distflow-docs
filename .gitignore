@@ -12,6 +12,7 @@ build/
 .env.*
 .dev.vars
 .dev.vars.*
+static/vector-index.partial.json
 
 # Logs
 npm-debug.log*
