@@ -5,9 +5,12 @@ const GEMINI_MODEL = 'gemini-2.5-flash';
 const GEMINI_ENDPOINT =
   `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 const MAX_DOC_CONTENT_LENGTH = 2500;
+const MAX_OUTPUT_TOKENS = 1536;
+const THINKING_BUDGET = 256;
 
 interface GeminiResponse {
   candidates?: Array<{
+    finishReason?: string;
     content?: {
       parts?: Array<{text?: string}>;
     };
@@ -65,8 +68,9 @@ function buildPrompt({question, docs}: AskRequest): string {
 }
 
 function extractAnswer(data: GeminiResponse): string {
-  const answer = data.candidates?.[0]?.content?.parts
-    ?.map((part) => part.text || '')
+  const answer = (data.candidates?.[0]?.content?.parts || [])
+    .map((part) => part.text)
+    .filter((text): text is string => typeof text === 'string')
     .join('')
     .trim();
 
@@ -102,7 +106,10 @@ export function createGeminiProvider(
           ],
           generationConfig: {
             temperature: 0.2,
-            maxOutputTokens: 1200,
+            maxOutputTokens: MAX_OUTPUT_TOKENS,
+            thinkingConfig: {
+              thinkingBudget: THINKING_BUDGET,
+            },
           },
         }),
       });
@@ -116,6 +123,7 @@ export function createGeminiProvider(
       }
 
       const data = (await response.json()) as GeminiResponse;
+      const finishReason = data.candidates?.[0]?.finishReason;
       return {
         answer: extractAnswer(data),
         sources: (request.docs || []).map(
@@ -129,6 +137,7 @@ export function createGeminiProvider(
           }),
         ),
         provider: 'gemini',
+        finishReason,
         retrieval: {
           type: 'embedding-static-index',
           topK: request.docs?.length || 0,

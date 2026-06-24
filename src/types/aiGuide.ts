@@ -32,6 +32,7 @@ export interface AskResponse {
   answer: string;
   sources: AnswerSource[];
   provider: 'gemini' | 'mock';
+  finishReason?: string;
   retrieval: {
     type: 'embedding-static-index' | 'keyword-client-fallback';
     topK: number;

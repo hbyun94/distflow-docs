@@ -25,6 +25,7 @@ export default function AiGuidePage(): ReactElement {
   const [password, setPassword] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [answer, setAnswer] = useState('');
+  const [finishReason, setFinishReason] = useState('');
   const [answerSources, setAnswerSources] = useState<AnswerSource[]>([]);
   const [error, setError] = useState('');
   const [indexError, setIndexError] = useState('');
@@ -54,6 +55,7 @@ export default function AiGuidePage(): ReactElement {
     event.preventDefault();
     setError('');
     setAnswer('');
+    setFinishReason('');
     setAnswerSources([]);
     setHasSearched(true);
     setResults(searchDocuments(documents, question));
@@ -77,6 +79,7 @@ export default function AiGuidePage(): ReactElement {
     setIsAsking(true);
     setError('');
     setAnswer('');
+    setFinishReason('');
     setAnswerSources([]);
 
     try {
@@ -91,6 +94,7 @@ export default function AiGuidePage(): ReactElement {
         throw new Error('error' in data ? data.error : 'AI 답변 요청에 실패했습니다.');
       }
       setAnswer(data.answer);
+      setFinishReason(data.finishReason || '');
       setAnswerSources(data.sources);
     } catch (askError) {
       setError(
@@ -195,6 +199,18 @@ export default function AiGuidePage(): ReactElement {
             <div className={styles.answer} aria-live="polite">
               {answer || '검색 후 AI 답변 생성 버튼을 누르면 응답이 여기에 표시됩니다.'}
             </div>
+            {finishReason && (
+              <p
+                className={
+                  finishReason === 'MAX_TOKENS'
+                    ? styles.finishReasonWarning
+                    : styles.finishReason
+                }>
+                응답 종료 사유: {finishReason}
+                {finishReason === 'MAX_TOKENS' &&
+                  ' — 출력 토큰 제한에 도달해 답변이 일부 잘렸을 수 있습니다.'}
+              </p>
+            )}
             {answerSources.length > 0 && (
               <div className={styles.answerSources}>
                 <strong>임베딩 검색 참고 문서</strong>

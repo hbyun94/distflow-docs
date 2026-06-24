@@ -157,13 +157,34 @@
 
 .answer {
   min-height: 110px;
+  max-height: none;
   margin-top: 20px;
   padding: 18px;
+  overflow: visible;
   border-left: 4px solid var(--ifm-color-primary);
   border-radius: 8px;
   background: var(--dist-surface-soft);
   line-height: 1.75;
   white-space: pre-wrap;
+}
+
+.finishReason,
+.finishReasonWarning {
+  margin: 10px 0 0;
+  font-size: 0.86rem;
+}
+
+.finishReason {
+  color: var(--dist-text-muted);
+}
+
+.finishReasonWarning {
+  color: #b42318;
+  font-weight: 700;
+}
+
+html[data-theme='dark'] .finishReasonWarning {
+  color: #ff9b91;
 }
 
 .error {

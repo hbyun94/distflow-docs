@@ -26,6 +26,7 @@ export interface AskResponse {
   answer: string;
   sources: AnswerSource[];
   provider: 'gemini' | 'mock';
+  finishReason?: string;
   retrieval: RetrievalInfo;
 }
 

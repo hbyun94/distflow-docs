@@ -16,6 +16,7 @@ export const mockProvider: AnswerProvider = {
         excerpt,
       })),
       provider: 'mock',
+      finishReason: 'STOP',
       retrieval: {
         type: 'keyword-client-fallback',
         topK: safeDocs.length,
