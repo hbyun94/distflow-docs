@@ -15,14 +15,27 @@ export interface SearchResult extends SearchDoc {
 
 export interface AskRequest {
   question: string;
-  docs: Array<Pick<SearchDoc, 'id' | 'title' | 'path' | 'excerpt' | 'content'>>;
+  docs?: Array<Pick<SearchDoc, 'id' | 'title' | 'path' | 'excerpt' | 'content'>>;
   password?: string;
+}
+
+export interface AnswerSource {
+  id: string;
+  title: string;
+  path: string;
+  excerpt?: string;
+  score?: number;
+  chunkIndex?: number;
 }
 
 export interface AskResponse {
   answer: string;
-  sources: Array<Pick<SearchDoc, 'id' | 'title' | 'path'>>;
+  sources: AnswerSource[];
   provider: 'gemini' | 'mock';
+  retrieval: {
+    type: 'embedding-static-index' | 'keyword-client-fallback';
+    topK: number;
+  };
 }
 
 export interface ApiErrorResponse {

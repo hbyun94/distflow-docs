@@ -133,6 +133,28 @@
   color: var(--dist-text-muted);
 }
 
+.answerSources {
+  margin-top: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--dist-border);
+  border-radius: 8px;
+  background: var(--dist-surface-soft);
+}
+
+.answerSources ul {
+  margin: 10px 0 0;
+  padding-left: 1.25rem;
+}
+
+.answerSources li + li {
+  margin-top: 6px;
+}
+
+.answerSources span {
+  color: var(--dist-text-muted);
+  font-size: 0.88rem;
+}
+
 .answer {
   min-height: 110px;
   margin-top: 20px;

@@ -7,6 +7,7 @@ import type {
   ApiErrorResponse,
   AskRequest,
   AskResponse,
+  AnswerSource,
   SearchDoc,
   SearchResult,
 } from '../types/aiGuide';
@@ -24,6 +25,7 @@ export default function AiGuidePage(): ReactElement {
   const [password, setPassword] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [answer, setAnswer] = useState('');
+  const [answerSources, setAnswerSources] = useState<AnswerSource[]>([]);
   const [error, setError] = useState('');
   const [indexError, setIndexError] = useState('');
   const [hasSearched, setHasSearched] = useState(false);
@@ -52,6 +54,7 @@ export default function AiGuidePage(): ReactElement {
     event.preventDefault();
     setError('');
     setAnswer('');
+    setAnswerSources([]);
     setHasSearched(true);
     setResults(searchDocuments(documents, question));
   }
@@ -74,6 +77,7 @@ export default function AiGuidePage(): ReactElement {
     setIsAsking(true);
     setError('');
     setAnswer('');
+    setAnswerSources([]);
 
     try {
       const response = await fetch(askApiUrl, {
@@ -87,6 +91,7 @@ export default function AiGuidePage(): ReactElement {
         throw new Error('error' in data ? data.error : 'AI 답변 요청에 실패했습니다.');
       }
       setAnswer(data.answer);
+      setAnswerSources(data.sources);
     } catch (askError) {
       setError(
         askError instanceof Error
@@ -190,6 +195,21 @@ export default function AiGuidePage(): ReactElement {
             <div className={styles.answer} aria-live="polite">
               {answer || '검색 후 AI 답변 생성 버튼을 누르면 응답이 여기에 표시됩니다.'}
             </div>
+            {answerSources.length > 0 && (
+              <div className={styles.answerSources}>
+                <strong>임베딩 검색 참고 문서</strong>
+                <ul>
+                  {answerSources.map((source) => (
+                    <li key={`${source.id}-${source.chunkIndex ?? 0}`}>
+                      <Link to={source.path}>{source.title}</Link>
+                      {typeof source.score === 'number' && (
+                        <span> 유사도 {source.score.toFixed(3)}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </section>
         </div>
       </main>

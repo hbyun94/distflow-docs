@@ -1,11 +1,20 @@
 import {createGeminiProvider} from '../providers/geminiProvider';
+import {
+  GEMINI_EMBEDDING_MODEL,
+  createGeminiEmbeddingProvider,
+} from '../providers/geminiEmbeddingProvider';
 import {mockProvider} from '../providers/mockProvider';
-import type {AskRequest, Env} from '../types';
+import {loadVectorIndex} from '../retrieval/vectorIndex';
+import type {AskRequest, Env, VectorSearchResult} from '../types';
+import {findTopKChunks} from '../utils/vectorSearch';
 
 interface PagesFunctionContext {
   request: Request;
   env: Env;
 }
+
+const RETRIEVAL_TOP_K = 3;
+const MINIMUM_SIMILARITY = 0.35;
 
 function json(body: unknown, status = 200): Response {
   return Response.json(body, {
@@ -14,6 +23,24 @@ function json(body: unknown, status = 200): Response {
       'Cache-Control': 'no-store',
       'Content-Type': 'application/json; charset=utf-8',
       'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
+async function generateKeywordFallbackAnswer(
+  question: string,
+  clientDocs: NonNullable<AskRequest['docs']>,
+  apiKey: string,
+): Promise<Response> {
+  const fallbackResponse = await createGeminiProvider(apiKey).answer({
+    question,
+    docs: clientDocs,
+  });
+  return json({
+    ...fallbackResponse,
+    retrieval: {
+      type: 'keyword-client-fallback',
+      topK: clientDocs.length,
     },
   });
 }
@@ -36,23 +63,25 @@ export async function onRequestPost({request, env}: PagesFunctionContext): Promi
   if (typeof body.question !== 'string' || body.question.trim().length === 0) {
     return json({error: '질문을 입력해 주세요.'}, 400);
   }
-  if (!Array.isArray(body.docs) || body.docs.length === 0) {
-    return json({error: '관련 문서를 먼저 선택해 주세요.'}, 400);
-  }
-
-  const safeRequest: AskRequest = {
-    question: body.question.trim().slice(0, 2000),
-    docs: body.docs.slice(0, 3).map((doc) => ({
-      id: String(doc.id || '').slice(0, 200),
-      title: String(doc.title || '').slice(0, 300),
-      path: String(doc.path || '').slice(0, 500),
-      excerpt: String(doc.excerpt || '').slice(0, 1000),
-      content: String(doc.content || '').slice(0, 2500),
-    })),
-  };
+  const question = body.question.trim().slice(0, 2000);
+  const clientDocs = Array.isArray(body.docs)
+    ? body.docs.slice(0, 3).map((doc) => ({
+        id: String(doc.id || '').slice(0, 200),
+        title: String(doc.title || '').slice(0, 300),
+        path: String(doc.path || '').slice(0, 500),
+        excerpt: String(doc.excerpt || '').slice(0, 1000),
+        content: String(doc.content || '').slice(0, 2500),
+      }))
+    : [];
 
   if (!env.GEMINI_API_KEY) {
-    const fallback = await mockProvider.answer(safeRequest);
+    if (clientDocs.length === 0) {
+      return json(
+        {error: 'GEMINI_API_KEY가 설정되지 않았고 fallback 문서도 없습니다.'},
+        503,
+      );
+    }
+    const fallback = await mockProvider.answer({question, docs: clientDocs});
     return json({
       ...fallback,
       answer:
@@ -61,8 +90,76 @@ export async function onRequestPost({request, env}: PagesFunctionContext): Promi
     });
   }
 
+  let relatedChunks: VectorSearchResult[];
   try {
-    return json(await createGeminiProvider(env.GEMINI_API_KEY).answer(safeRequest));
+    const vectorIndex = await loadVectorIndex(request, env);
+    if (vectorIndex.model !== GEMINI_EMBEDDING_MODEL) {
+      throw new Error(
+        `Embedding 모델이 다릅니다: index=${vectorIndex.model}, query=${GEMINI_EMBEDDING_MODEL}`,
+      );
+    }
+    const questionEmbedding = await createGeminiEmbeddingProvider(
+      env.GEMINI_API_KEY,
+    ).embedQuestion(question);
+
+    if (vectorIndex.dimensions !== questionEmbedding.length) {
+      throw new Error(
+        `Embedding 차원이 다릅니다: index=${vectorIndex.dimensions}, query=${questionEmbedding.length}`,
+      );
+    }
+
+    relatedChunks = findTopKChunks(
+      vectorIndex.chunks,
+      questionEmbedding,
+      RETRIEVAL_TOP_K,
+      MINIMUM_SIMILARITY,
+    );
+  } catch (error) {
+    console.error(
+      'Embedding retrieval failed:',
+      error instanceof Error ? error.message : String(error),
+    );
+    if (clientDocs.length > 0) {
+      try {
+        return await generateKeywordFallbackAnswer(
+          question,
+          clientDocs,
+          env.GEMINI_API_KEY,
+        );
+      } catch (fallbackError) {
+        console.error(
+          'Keyword fallback answer generation failed:',
+          fallbackError instanceof Error ? fallbackError.message : String(fallbackError),
+        );
+      }
+    }
+    return json(
+      {error: '벡터 검색 인덱스를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.'},
+      503,
+    );
+  }
+
+  if (relatedChunks.length === 0) {
+    return json({error: '관련 문서를 찾지 못했습니다.'}, 404);
+  }
+
+  try {
+    const answerRequest: AskRequest = {
+      question,
+      docs: relatedChunks.map(
+        ({id, title, path, excerpt, content, score, chunkIndex}) => ({
+          id,
+          title,
+          path,
+          excerpt,
+          content: content.slice(0, 2500),
+          score: Number(score.toFixed(4)),
+          chunkIndex,
+        }),
+      ),
+    };
+
+    return json(await createGeminiProvider(env.GEMINI_API_KEY).answer(answerRequest));
   } catch (error) {
     console.error(
       'Gemini answer generation failed:',

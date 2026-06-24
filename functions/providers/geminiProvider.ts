@@ -24,7 +24,7 @@ export class GeminiProviderError extends Error {
   }
 }
 
-function buildDocumentContext(docs: SearchDocReference[]): string {
+function buildDocumentContext(docs: SearchDocReference[] = []): string {
   return docs
     .slice(0, 3)
     .map((doc, index) => {
@@ -118,8 +118,21 @@ export function createGeminiProvider(
       const data = (await response.json()) as GeminiResponse;
       return {
         answer: extractAnswer(data),
-        sources: request.docs.map(({id, title, path}) => ({id, title, path})),
+        sources: (request.docs || []).map(
+          ({id, title, path, excerpt, score, chunkIndex}) => ({
+            id,
+            title,
+            path,
+            excerpt,
+            score,
+            chunkIndex,
+          }),
+        ),
         provider: 'gemini',
+        retrieval: {
+          type: 'embedding-static-index',
+          topK: request.docs?.length || 0,
+        },
       };
     },
   };
