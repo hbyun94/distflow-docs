@@ -1,3 +1,4 @@
+import {createGeminiProvider} from '../providers/geminiProvider';
 import {mockProvider} from '../providers/mockProvider';
 import type {AskRequest, Env} from '../types';
 
@@ -41,16 +42,37 @@ export async function onRequestPost({request, env}: PagesFunctionContext): Promi
 
   const safeRequest: AskRequest = {
     question: body.question.trim().slice(0, 2000),
-    password: body.password,
     docs: body.docs.slice(0, 3).map((doc) => ({
       id: String(doc.id || '').slice(0, 200),
       title: String(doc.title || '').slice(0, 300),
       path: String(doc.path || '').slice(0, 500),
       excerpt: String(doc.excerpt || '').slice(0, 1000),
+      content: String(doc.content || '').slice(0, 2500),
     })),
   };
 
-  return json(await mockProvider.answer(safeRequest));
+  if (!env.GEMINI_API_KEY) {
+    const fallback = await mockProvider.answer(safeRequest);
+    return json({
+      ...fallback,
+      answer:
+        'GEMINI_API_KEY가 설정되지 않아 mock 응답을 사용합니다.\n\n' +
+        fallback.answer,
+    });
+  }
+
+  try {
+    return json(await createGeminiProvider(env.GEMINI_API_KEY).answer(safeRequest));
+  } catch (error) {
+    console.error(
+      'Gemini answer generation failed:',
+      error instanceof Error ? error.message : String(error),
+    );
+    return json(
+      {error: 'AI 답변을 생성하지 못했습니다. 잠시 후 다시 시도해 주세요.'},
+      502,
+    );
+  }
 }
 
 export function onRequest(): Response {

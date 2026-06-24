@@ -3,6 +3,7 @@ export interface SearchDocReference {
   title: string;
   path: string;
   excerpt?: string;
+  content?: string;
 }
 
 export interface AskRequest {
@@ -14,9 +15,10 @@ export interface AskRequest {
 export interface AskResponse {
   answer: string;
   sources: Array<Pick<SearchDocReference, 'id' | 'title' | 'path'>>;
-  provider: 'mock';
+  provider: 'gemini' | 'mock';
 }
 
 export interface Env {
   RAG_PASSWORD?: string;
+  GEMINI_API_KEY?: string;
 }

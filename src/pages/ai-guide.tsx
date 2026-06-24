@@ -62,7 +62,13 @@ export default function AiGuidePage(): ReactElement {
     const request: AskRequest = {
       question: question.trim(),
       password,
-      docs: results.map(({id, title, path, excerpt}) => ({id, title, path, excerpt})),
+      docs: results.map(({id, title, path, excerpt, content}) => ({
+        id,
+        title,
+        path,
+        excerpt,
+        content: content.slice(0, 2500),
+      })),
     };
 
     setIsAsking(true);
@@ -161,7 +167,7 @@ export default function AiGuidePage(): ReactElement {
             <span className={styles.step}>STEP 3</span>
             <Heading as="h2" id="answer-title">AI 답변 데모</Heading>
             <p className={styles.help}>
-              현재는 선택된 문서 제목을 활용한 mock 응답입니다. 비밀번호는 서버 환경변수와 비교되며 저장하지 않습니다.
+              선택된 문서 내용을 Gemini에 전달해 답변을 생성합니다. 비밀번호는 서버 환경변수와 비교되며 저장하지 않습니다.
             </p>
             <label className={styles.label} htmlFor="ai-guide-password">데모 비밀번호</label>
             <input
