@@ -315,6 +315,12 @@ export async function generateVectorIndex({
       retryDelays,
       sleeper,
     });
+    if (embedding.length !== GEMINI_EMBEDDING_DIMENSIONS) {
+      throw new Error(
+        `Embedding 차원이 올바르지 않습니다: ` +
+          `expected=${GEMINI_EMBEDDING_DIMENSIONS}, actual=${embedding.length}`,
+      );
+    }
     createdCount += 1;
     completedChunks.push({...chunk, embedding});
 

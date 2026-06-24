@@ -28,12 +28,9 @@ function createEmbedRequest(text, taskType, title) {
   return {
     model: MODEL_RESOURCE,
     content: {parts: [{text}]},
-    embedContentConfig: {
-      taskType,
-      outputDimensionality: GEMINI_EMBEDDING_DIMENSIONS,
-      autoTruncate: true,
-      ...(title ? {title} : {}),
-    },
+    taskType,
+    outputDimensionality: GEMINI_EMBEDDING_DIMENSIONS,
+    ...(title ? {title} : {}),
   };
 }
 
