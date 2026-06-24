@@ -174,6 +174,7 @@ const sidebars: SidebarsConfig = {
         'dev-notes/batch',
         'dev-notes/table-design',
         'dev-notes/api-design',
+        'dev-notes/rag-ai-guide',
         'dev-notes/performance',
       ],
     },

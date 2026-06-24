@@ -4,7 +4,10 @@
     "private":  true,
     "description":  "ERP, WMS, OMS, TMS, PDA, 재고, 발주, 배송, 반품, 정산까지 유통 시스템의 흐름을 실무 개발자 관점에서 정리하는 문서 사이트",
     "scripts":  {
+                    "generate:search-index":  "node scripts/generate-search-index.mjs",
+                    "prestart":  "npm run generate:search-index",
                     "start":  "docusaurus start",
+                    "prebuild":  "npm run generate:search-index",
                     "build":  "docusaurus build",
                     "serve":  "docusaurus serve",
                     "clear":  "docusaurus clear"

@@ -1,4 +1,5 @@
 import clsx from 'clsx';
+import type {ReactElement} from 'react';
 import Heading from '@theme/Heading';
 import Layout from '@theme/Layout';
 import Link from '@docusaurus/Link';
@@ -70,7 +71,7 @@ function TopicCard({title, description, to}: (typeof topics)[number]) {
   );
 }
 
-export default function Home(): JSX.Element {
+export default function Home(): ReactElement {
   return (
     <Layout
       title="DistFlow - 유통흐름"

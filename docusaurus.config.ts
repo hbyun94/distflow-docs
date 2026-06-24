@@ -64,6 +64,7 @@ const config: Config = {
     navbar: {
       title: 'DistFlow',
       items: [
+        {to: '/ai-guide', label: 'AI Guide', position: 'left'},
         {to: '/docs/intro', label: '개요', position: 'left', activeBaseRegex: '/docs/intro'},
         {to: '/docs/erp/overview', label: 'ERP', position: 'left', activeBasePath: 'docs/erp'},
         {to: '/docs/master-data/overview', label: '기준정보', position: 'left', activeBasePath: 'docs/master-data'},
