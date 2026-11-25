@@ -56,17 +56,6 @@ CREATE TABLE plan_runs (
   UNIQUE (plan_date, scope_code, run_seq)
 );
 
-CREATE TABLE plan_run_steps (
-  plan_run_id     BIGINT NOT NULL,
-  step_code       VARCHAR(30) NOT NULL,          -- SNAPSHOT / FORECAST / NET_REQ / PLANNED_ORDER / PUBLISH
-  step_status     VARCHAR(20) NOT NULL,          -- PENDING / RUNNING / DONE / FAILED
-  row_count       BIGINT NULL,
-  error_message   VARCHAR(1000) NULL,
-  started_at      TIMESTAMP NULL,
-  finished_at     TIMESTAMP NULL,
-  PRIMARY KEY (plan_run_id, step_code)
-);
-
 CREATE TABLE plan_stock_snapshots (
   plan_run_id     BIGINT NOT NULL,
   product_id      BIGINT NOT NULL,
@@ -148,13 +137,7 @@ flowchart TD
   A --> R["11:00 릴리스<br/>ERP 발주 / WMS 이동"]
 ```
 
-| 단계 | 입력 | 출력 | 실패 시 |
-| --- | --- | --- | --- |
-| 스냅샷 | 운영 재고, 미입고 발주, 이동 중 | `plan_stock_snapshots` | 전일 게시 계획 유지, 알림 |
-| 예측 | 판매 실적, 판촉 일정 | `forecast_lines` | 전일 예측 버전 재사용 가능(플래그) |
-| 순소요 | 예측, 스냅샷, 안전재고 | `net_requirements` | 해당 run 실패, 재실행 |
-| 계획오더 | 순소요, 리드타임 마스터 | `planned_orders` | 해당 run 실패, 재실행 |
-| 게시 | 검증 규칙 | 활성 버전 포인터 | 게시 안 함, 전일 계획 유지 |
+단계별 진행 상태와 처리 건수, 오류 메시지는 `plan_run_steps`(`plan_run_id`, `step_code`, `step_status`, `row_count`, `error_message`)에 남깁니다. 스냅샷·순소요·계획오더 단계가 실패하면 게시하지 않고 전일 활성 계획을 유지하며, 예측 단계만 실패한 경우에는 전일 예측 버전을 재사용하도록 허용할 수 있습니다.
 
 순소요 계산 예시(상품 A, 창고 ICN1)는 다음과 같습니다.
 

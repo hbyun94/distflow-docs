@@ -191,15 +191,7 @@ Idempotency-Key: SUP-0042-ACK-20261124-0007
 }
 ```
 
-```json
-{
-  "poNo": "PO-1001",
-  "results": [
-    { "lineNo": 1, "lineStatus": "CONFIRMED" },
-    { "lineNo": 2, "lineStatus": "CHANGE_PROPOSED", "reviewStatus": "PENDING" }
-  ]
-}
-```
+응답은 라인별 결과 상태(`CONFIRMED`, `CHANGE_PROPOSED`)와 검토 필요 여부를 돌려줍니다.
 
 | 에러 코드 | 상황 |
 | --- | --- |
