@@ -106,7 +106,7 @@ CREATE TABLE inbound_orders (
   inbound_type    VARCHAR(20)  NOT NULL,   -- PURCHASE, TRANSFER, RETURN
   warehouse_id    BIGINT       NOT NULL,
   supplier_id     BIGINT       NULL,
-  purchase_order_id BIGINT     NULL,       -- ERP 발주 연결
+  po_id BIGINT     NULL,       -- ERP 발주 연결
   asn_no          VARCHAR(40)  NULL,
   inbound_status  VARCHAR(20)  NOT NULL,
   expected_date   DATE         NOT NULL,

@@ -126,7 +126,7 @@ VMI에서는 공급사가 만든 발주도 내부적으로는 `purchase_orders`�
 ```sql
 CREATE TABLE po_acknowledgements (
   id                      BIGINT PRIMARY KEY,
-  purchase_order_line_id  BIGINT NOT NULL,
+  po_line_id  BIGINT NOT NULL,
   ack_seq                 INT NOT NULL,               -- 같은 라인의 n번째 회신
   ack_type                VARCHAR(20) NOT NULL,       -- ACCEPTED / CHANGED / REJECTED
   confirmed_qty           DECIMAL(18,3) NULL,         -- 낱개 기준으로 환산 저장
@@ -136,7 +136,7 @@ CREATE TABLE po_acknowledgements (
   source_channel          VARCHAR(20) NOT NULL,       -- PORTAL / EDI / API
   external_message_id     VARCHAR(100) NOT NULL,      -- 공급사 메시지 번호(멱등키)
   received_at             TIMESTAMP NOT NULL,
-  UNIQUE (purchase_order_line_id, ack_seq),
+  UNIQUE (po_line_id, ack_seq),
   UNIQUE (source_channel, external_message_id)
 );
 
@@ -156,7 +156,7 @@ CREATE TABLE asn_lines (
   id                      BIGINT PRIMARY KEY,
   asn_id                  BIGINT NOT NULL,
   line_no                 INT NOT NULL,
-  purchase_order_line_id  BIGINT NOT NULL,
+  po_line_id  BIGINT NOT NULL,
   product_id              BIGINT NOT NULL,
   shipped_qty             DECIMAL(18,3) NOT NULL,
   lot_no                  VARCHAR(50) NULL,
@@ -165,7 +165,7 @@ CREATE TABLE asn_lines (
   received_qty            DECIMAL(18,3) NOT NULL DEFAULT 0,
   UNIQUE (asn_id, line_no)
 );
-CREATE INDEX idx_asn_lines_po_line ON asn_lines (purchase_order_line_id);
+CREATE INDEX idx_asn_lines_po_line ON asn_lines (po_line_id);
 ```
 
 ## API 설계

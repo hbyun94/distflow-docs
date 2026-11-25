@@ -137,7 +137,7 @@ AZ(고매출·고변동)는 z값만 올리면 재고가 과도해지므로 공�
 ```sql
 CREATE TABLE supplier_lead_time_actuals (
   id                    BIGINT PRIMARY KEY,
-  purchase_order_line_id BIGINT NOT NULL,          -- 발주 라인
+  po_line_id BIGINT NOT NULL,          -- 발주 라인
   receipt_id            BIGINT NOT NULL,           -- 입고(부분입고면 여러 건)
   supplier_id           BIGINT NOT NULL,           -- partners.id
   product_id            BIGINT NOT NULL,
@@ -154,7 +154,7 @@ CREATE TABLE supplier_lead_time_actuals (
   calendar_type         VARCHAR(20) NOT NULL,      -- CALENDAR / BUSINESS
   exclude_reason        VARCHAR(30) NULL,          -- HOLD_BY_BUYER, DATA_ERROR 등
   created_at            TIMESTAMP NOT NULL,
-  UNIQUE (purchase_order_line_id, receipt_id)
+  UNIQUE (po_line_id, receipt_id)
 );
 CREATE INDEX idx_ltact_supplier_product
   ON supplier_lead_time_actuals (supplier_id, product_id, putaway_completed_at);

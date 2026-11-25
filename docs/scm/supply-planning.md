@@ -173,7 +173,7 @@ CREATE TABLE planned_orders (
   net_req_qty DECIMAL(18, 3) NOT NULL,       -- 로트 사이징 전
   planned_qty DECIMAL(18, 3) NOT NULL,       -- 로트 사이징 후
   planned_status VARCHAR(20) NOT NULL,       -- PLANNED, FIRMED, CONVERTED, DISCARDED
-  purchase_order_id BIGINT NULL,
+  po_id BIGINT NULL,
   firmed_by BIGINT NULL,
   created_at TIMESTAMP NOT NULL
 );
