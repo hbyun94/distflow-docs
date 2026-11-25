@@ -172,7 +172,7 @@ CREATE TABLE stock_adjustments (                  -- 조정 전표
 | 실사 중 출고 발생 | 동결 범위 누락 | 스냅샷 이후 원장으로 비교 기준 보정 |
 | PDA 오프라인 카운트 중복 전송 | 재전송 | 스캔 ID 멱등 처리, 수량 입력은 덮어쓰기 방식 |
 | 동결 장기화로 출고 지연 | 재카운트 지연 | 동결 최대 시간 설정, 초과 시 해당 로케이션만 해제 후 재계획 |
-| 마감된 월에 조정 필요 | 월말 실사 결과가 익월 승인 | 조정 귀속일을 당월로 하고 [재고 마감](../inventory/stock-closing.md) 이후 보정 전표로 처리 |
+| 마감된 월에 조정 필요 | 월말 실사 결과가 익월 승인 | 조정 귀속일을 당월로 하고 [재고마감](../inventory/stock-closing.md) 이후 보정 전표로 처리 |
 | 조정 후 ERP 전송 실패 | ERP 장애 | 조정 유지, `erp_sync_status` 재처리 |
 | 반복 차이 로케이션 | 구조적 원인 | 차이 사유 통계로 동선·라벨·입수 마스터 점검 |
 
@@ -191,5 +191,5 @@ CREATE TABLE stock_adjustments (                  -- 조정 전표
 - [장부재고와 실재고](../inventory/book-stock-vs-actual-stock.md)
 - [재고 조정](../inventory/adjustment.md)
 - [로케이션](./location.md)
-- [재고 마감](../inventory/stock-closing.md)
+- [재고마감](../inventory/stock-closing.md)
 - [재고 이동](./inventory-move.md)
