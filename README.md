@@ -6,6 +6,7 @@
 유통 시스템의 데이터 흐름을 실무 개발자 관점에서 정리한 기술 문서 사이트 + 문서 기반 RAG AI Guide
 
 [![Live](https://img.shields.io/badge/Live-distflow.dev-2ea44f?style=for-the-badge&logo=cloudflare&logoColor=white)](https://distflow.dev)
+[![Pages](https://img.shields.io/badge/Mirror-distflow--docs.pages.dev-F38020?style=for-the-badge&logo=cloudflarepages&logoColor=white)](https://distflow-docs.pages.dev/)
 
 ![Docusaurus](https://img.shields.io/badge/Docusaurus_3-3ECC5F?style=flat-square&logo=docusaurus&logoColor=white)
 ![React](https://img.shields.io/badge/React_18-61DAFB?style=flat-square&logo=react&logoColor=black)
@@ -98,7 +99,7 @@ flowchart LR
 | Serverless API | Cloudflare Pages Functions (`/api/ask`) |
 | AI | Gemini `gemini-embedding-001` (임베딩), `gemini-2.5-flash` (답변 생성) |
 | Search | 정적 키워드 인덱스 + 정적 벡터 인덱스 (cosine similarity) |
-| Deploy | Cloudflare Pages, custom domain `distflow.dev` |
+| Deploy | Cloudflare Pages ([distflow.dev](https://distflow.dev) · [distflow-docs.pages.dev](https://distflow-docs.pages.dev/)) |
 
 ## 📂 Project Structure
 
