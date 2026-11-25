@@ -8,7 +8,17 @@ sidebar_label: 정산 개요
 
 정산은 거래 실적을 기준으로 받을 돈과 줄 돈을 확정하는 과정입니다. 매출, 매입, 배송비, 플랫폼 수수료, PG 수수료, 환불, 반품 차감이 모두 정산 대상입니다. 물류는 수량으로 움직이지만 회사 간 거래는 결국 금액으로 마무리되기 때문에, 정산은 WMS·OMS의 실적이 회계로 넘어가는 마지막 관문 역할을 합니다.
 
-ERP 관점에서 채권·채무를 정리하는 기준은 [ERP 정산](../erp/settlement.md)에서 다루고, 이 섹션에서는 정산 데이터를 만드는 개발 관점의 설계를 다룹니다.
+확정된 정산 금액은 ERP에서 채권(받을 돈)·채무(줄 돈)로 정리되고, 지급·수금과 회계 전표로 이어집니다. 이 문서는 정산 데이터를 만드는 개발 관점의 설계를 다룹니다.
+
+| 정산 대상 | 설명 | 상세 문서 |
+| --- | --- | --- |
+| 매출 정산 | 고객, 외부몰, 매장 판매에 대해 받을 금액 | [판매 정산](./sales-settlement.md) |
+| 매입 정산 | 공급사에 지급할 금액 | [매입 정산](./purchase-settlement.md) |
+| 배송비 정산 | 택배사에 줄 운임, 고객이 낸 배송비 | [플랫폼 수수료](./platform-fee.md) |
+| 플랫폼·PG 수수료 | 외부몰 판매 수수료, 결제 수수료 | [플랫폼 수수료](./platform-fee.md), [결제 대사](./payment-reconciliation.md) |
+| 환불·반품 보정 | 취소, 반품으로 인한 매출 차감 | [판매 정산](./sales-settlement.md) |
+
+**원칙: 정산은 원천 거래를 직접 수정하지 않고 보정 데이터를 쌓아 맞춥니다.** 매출 확정 후 반품이 생기면 원매출을 지우지 않고 반품 차감 라인을 추가합니다.
 
 | 개념 | 의미 | 결과물 |
 | --- | --- | --- |
@@ -159,6 +169,4 @@ CREATE TABLE settlement_lines (
 - [판매 정산](./sales-settlement.md)
 - [매입 정산](./purchase-settlement.md)
 - [월마감](./monthly-closing.md)
-- [ERP 정산](../erp/settlement.md)
-- [ERP 마감](../erp/closing.md)
-- [확정 취소 로직](../dev-notes/confirmation-cancel-logic.md)
+- [확정 취소](../wms/confirmation-cancel.md)

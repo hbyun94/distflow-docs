@@ -1,0 +1,16 @@
+# 통합으로 삭제된 문서의 기존 URL을 새 문서로 영구 이동
+/docs/erp/erp-wms-integration /docs/integration/erp-wms 301
+/docs/erp/settlement /docs/settlement-closing/settlement 301
+/docs/erp/closing /docs/settlement-closing/monthly-closing 301
+/docs/dev-notes/confirmation-cancel-logic /docs/wms/confirmation-cancel 301
+/docs/delivery-return/courier-integration /docs/integration/courier 301
+# 삭제된 SCM 계획 문서
+/docs/scm/demand-forecasting /docs/scm/overview 301
+/docs/scm/sop /docs/scm/overview 301
+/docs/scm/supply-planning /docs/scm/overview 301
+/docs/scm/distribution-planning /docs/scm/overview 301
+/docs/scm/lead-time-service-level /docs/scm/overview 301
+/docs/scm/supplier-collaboration /docs/scm/overview 301
+/docs/scm/visibility-kpi /docs/scm/overview 301
+/docs/scm/bullwhip-effect /docs/scm/overview 301
+/docs/scm/data-model-batch /docs/scm/overview 301

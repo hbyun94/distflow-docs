@@ -29,4 +29,4 @@ WMS 출고 대상이 준비되면 TMS가 배송 지시를 생성하고 송장을
 ## 관련 문서
 
 - [배송 프로세스](./delivery-process.md)
-- [택배사 연동](./courier-integration.md)
+- [택배사 연동](../integration/courier.md)

@@ -179,4 +179,4 @@ CREATE TABLE receivables (
 - [판매 정산](./sales-settlement.md)
 - [매입 정산](./purchase-settlement.md)
 - [거래처 마스터](../master-data/partner-master.md)
-- [ERP 정산](../erp/settlement.md)
+- [정산 개요](./settlement.md)

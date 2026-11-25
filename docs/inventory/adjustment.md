@@ -187,4 +187,4 @@ create table stock_adjustment_lines (
 - [재고 수불부](./stock-ledger.md)
 - [재고실사](../wms/stock-taking.md)
 - [재고마감](./stock-closing.md)
-- [ERP-WMS 연동](../erp/erp-wms-integration.md)
+- [ERP-WMS 연동](../integration/erp-wms.md)

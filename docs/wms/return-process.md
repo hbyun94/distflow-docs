@@ -175,7 +175,7 @@ CREATE TABLE disposal_orders (               -- 폐기 문서
 
 - [매입/매출](../erp/purchase-sales.md)
 - [재고 조정](../inventory/adjustment.md)
-- [확정 취소 로직](../dev-notes/confirmation-cancel-logic.md)
+- [확정 취소](./confirmation-cancel.md)
 - [반품 프로세스(배송/반품)](../delivery-return/return-process.md)
 - [환불 프로세스](../delivery-return/refund-process.md)
 - [입고 스캔](../pda/inbound-scan.md)

@@ -191,8 +191,7 @@ select period_status
 
 ## 관련 문서 링크
 
-- [마감](../erp/closing.md)
+- [월마감](../settlement-closing/monthly-closing.md)
 - [기초재고와 기말재고](./beginning-ending-stock.md)
 - [재고 수불부](./stock-ledger.md)
-- [월마감](../settlement-closing/monthly-closing.md)
 - [재고 조정](./adjustment.md)

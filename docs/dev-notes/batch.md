@@ -30,4 +30,4 @@ sidebar_label: 배치
 
 - [재고마감](../inventory/stock-closing.md)
 - [기초재고와 기말재고](../inventory/beginning-ending-stock.md)
-- [ERP-WMS 연동](../erp/erp-wms-integration.md)
+- [ERP-WMS 연동](../integration/erp-wms.md)

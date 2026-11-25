@@ -101,7 +101,7 @@ const sidebars: SidebarsConfig = {
       'delivery-return/tms',
       'delivery-return/delivery-process',
       'delivery-return/invoice-waybill',
-      'delivery-return/courier-integration',
+      {type: 'ref', id: 'integration/courier', label: '택배사 연동'},
       'delivery-return/delivery-tracking',
       'delivery-return/partial-delivery',
     ]),
@@ -127,9 +127,7 @@ const sidebars: SidebarsConfig = {
     group('마감', ['settlement-closing/daily-closing', 'settlement-closing/monthly-closing']),
     group('ERP 회계', [
       'erp/purchase-sales',
-      'erp/settlement',
       'erp/credit-limit',
-      'erp/closing',
     ]),
   ],
 
@@ -137,11 +135,10 @@ const sidebars: SidebarsConfig = {
     group('시스템 연동', [
       'integration/overview',
       'integration/erp-wms',
-      {type: 'doc', id: 'erp/erp-wms-integration', label: 'ERP-WMS 연동 (ERP 관점)'},
       'integration/oms-wms',
       'integration/pos-erp',
       'integration/external-mall',
-      {type: 'doc', id: 'integration/courier', label: '택배사 API 연동'},
+      'integration/courier',
       'integration/payment-gateway',
       'integration/edi',
     ]),
@@ -157,7 +154,7 @@ const sidebars: SidebarsConfig = {
     group('재고·트랜잭션', [
       'dev-notes/inventory-deduction-timing',
       'dev-notes/concurrency',
-      'dev-notes/confirmation-cancel-logic',
+      {type: 'ref', id: 'wms/confirmation-cancel', label: '확정 취소'},
     ]),
     group('운영', ['dev-notes/batch', 'dev-notes/performance']),
     group('AI', ['dev-notes/rag-ai-guide']),

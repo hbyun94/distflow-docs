@@ -162,4 +162,4 @@ CREATE TABLE payables (
 - [발주에서 입고까지](../ordering/ordering-to-inbound.md)
 - [세금계산서](./tax-invoice.md)
 - [미수금](./receivables.md)
-- [ERP 정산](../erp/settlement.md)
+- [정산 개요](./settlement.md)

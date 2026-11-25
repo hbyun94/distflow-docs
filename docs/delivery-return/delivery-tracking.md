@@ -29,4 +29,4 @@ sidebar_label: 배송 추적
 ## 관련 문서
 
 - [배송 프로세스](./delivery-process.md)
-- [택배사 연동](./courier-integration.md)
+- [택배사 연동](../integration/courier.md)

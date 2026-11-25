@@ -29,4 +29,3 @@ sidebar_label: 택배사 연동
 ## 관련 문서
 
 - [배송 프로세스](../delivery-return/delivery-process.md)
-- [택배사 연동](../delivery-return/courier-integration.md)

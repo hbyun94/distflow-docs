@@ -54,5 +54,5 @@ ERP 데이터는 여러 시스템이 참조하므로 변경 이력과 적용일 
 
 - [ERP 기준정보](./master-data.md)
 - [매입/매출](./purchase-sales.md)
-- [ERP 정산](./settlement.md)
-- [ERP-WMS 연동](./erp-wms-integration.md)
+- [정산 개요](../settlement-closing/settlement.md)
+- [ERP-WMS 연동](../integration/erp-wms.md)

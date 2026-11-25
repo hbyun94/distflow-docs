@@ -71,6 +71,6 @@ stateDiagram-v2
 ## 관련 문서
 
 - [WMS 출고 프로세스](../wms/outbound.md)
-- [택배사 연동](./courier-integration.md)
+- [택배사 연동](../integration/courier.md)
 - [반품 프로세스](./return-process.md)
 - [멱등성](../integration/idempotency.md)

@@ -6,7 +6,7 @@ sidebar_label: 확정 취소
 
 # 확정 취소
 
-확정 취소는 이미 입고확정, 출고확정, 이동확정, 조정확정된 작업을 되돌리는 절차입니다. 단순 상태 변경이 아니라 재고 원장, 로케이션 재고, ERP 실적, 정산 후보를 함께 되돌려야 하며, **원거래를 삭제하지 않고 반대 방향의 취소 거래(역분개)를 추가**하는 것이 원칙입니다. 구현 패턴은 [확정 취소 로직](../dev-notes/confirmation-cancel-logic.md)을 함께 참고합니다.
+확정 취소는 이미 입고확정, 출고확정, 이동확정, 조정확정된 작업을 되돌리는 절차입니다. 단순 상태 변경이 아니라 재고 원장, 로케이션 재고, ERP 실적, 정산 후보를 함께 되돌려야 하며, **원거래를 삭제하지 않고 반대 방향의 취소 거래(역분개)를 추가**하는 것이 원칙입니다.
 
 | 구분 | 확정 전 취소 | 확정 취소 | 반품 |
 | --- | --- | --- | --- |
@@ -95,7 +95,7 @@ stateDiagram-v2
 | ERP 매입·매출 정산 확정 후 | WMS 확정 취소 불가. 입고는 공급사 반품, 출고는 고객 반품 또는 ERP 조정 전표로 처리 |
 | 재고마감 이후 | 원거래 월로 소급하지 않음. 당월 날짜로 보정 거래(조정 또는 반품) 생성, 사유에 원문서 번호 기록 |
 
-마감 이후 보정을 원거래 월로 소급하면 이미 확정된 기말재고와 재고 금액이 바뀌어 [재고마감](../inventory/stock-closing.md)과 [ERP 마감](../erp/closing.md)이 깨집니다. 보정 거래는 항상 **현재 열린 기간**에 생성합니다.
+마감 이후 보정을 원거래 월로 소급하면 이미 확정된 기말재고와 재고 금액이 바뀌어 [재고마감](../inventory/stock-closing.md)과 [월마감](../settlement-closing/monthly-closing.md)이 깨집니다. 보정 거래는 항상 **현재 열린 기간**에 생성합니다.
 
 ERP 전송이 진행 중(`PROCESSING`)일 때 취소가 들어오면 순서가 꼬일 수 있습니다. 원거래 메시지가 `SUCCESS` 또는 `FAILED`로 끝날 때까지 취소 요청을 대기시키거나, 취소 메시지가 원거래 메시지 ID를 참조하게 해서 ERP가 순서를 검증하도록 합니다.
 
@@ -180,9 +180,8 @@ GROUP BY o.qty;
 
 ## 관련 문서 링크
 
-- [확정 취소 로직](../dev-notes/confirmation-cancel-logic.md)
 - [재고 차감 시점](../dev-notes/inventory-deduction-timing.md)
-- [마감](../erp/closing.md)
+- [월마감](../settlement-closing/monthly-closing.md)
 - [재고 수불부](../inventory/stock-ledger.md)
 - [멱등성](../integration/idempotency.md)
 - [출고 프로세스](./outbound.md)
