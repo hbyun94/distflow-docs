@@ -1,212 +1,170 @@
 import type {SidebarsConfig} from '@docusaurus/plugin-content-docs';
 
+/**
+ * 목차 구조: 대분류(상단 메뉴 = 사이드바 1개) → 중분류(사이드바 카테고리) → 문서
+ *
+ * - 대분류는 업무 흐름 기준으로 나눕니다. 시스템 이름(ERP, WMS, TMS)은 대분류로 쓰지 않습니다.
+ * - 중분류는 항상 한 단계만 둡니다. 카테고리 안에 카테고리를 넣지 않습니다.
+ * - 한 문서는 한 사이드바에만 속합니다. 다른 대분류의 문서를 보여줄 때는 `ref`를 씁니다.
+ */
+type Item = string | {type: 'doc' | 'ref'; id: string; label?: string};
+
+const group = (label: string, items: Item[]) => ({
+  type: 'category' as const,
+  label,
+  collapsible: true,
+  collapsed: false,
+  items,
+});
+
 const sidebars: SidebarsConfig = {
-  tutorialSidebar: [
-    {
-      type: 'category',
-      label: '개요',
-      link: {type: 'doc', id: 'intro'},
-      items: ['intro'],
-    },
-    {
-      type: 'category',
-      label: 'ERP',
-      link: {type: 'doc', id: 'erp/overview'},
-      items: [
-        'erp/overview',
-        'erp/master-data',
-        'erp/purchase-sales',
-        'erp/settlement',
-        'erp/credit-limit',
-        'erp/closing',
-        'erp/erp-wms-integration',
-      ],
-    },
-    {
-      type: 'category',
-      label: '기준정보',
-      link: {type: 'doc', id: 'master-data/overview'},
-      items: [
-        'master-data/overview',
-        'master-data/product-master',
-        'master-data/partner-master',
-        'master-data/warehouse-location',
-        'master-data/barcode',
-        'master-data/unit',
-        'master-data/price',
-        'master-data/external-code-mapping',
-      ],
-    },
-    {
-      type: 'category',
-      label: '주문·판매',
-      link: {type: 'doc', id: 'order-sales/oms'},
-      items: [
-        'order-sales/oms',
-        'order-sales/order-process',
-        'order-sales/order-status',
-        'order-sales/order-cancel',
-        'order-sales/partial-cancel',
-        'order-sales/order-inventory-reservation',
-        'order-sales/pos',
-        'order-sales/sales-confirmation',
-      ],
-    },
-    {
-      type: 'category',
-      label: '물류·창고',
-      link: {type: 'doc', id: 'wms/overview'},
-      items: [
-        'wms/overview',
-        'wms/inbound',
-        'wms/outbound',
-        'wms/picking-packing-inspection',
-        'wms/location',
-        'wms/inventory-move',
-        'wms/stock-taking',
-        'wms/return-process',
-        'wms/confirmation-cancel',
-        {
-          type: 'category',
-          label: 'PDA',
-          link: {type: 'doc', id: 'pda/overview'},
-          items: [
-            'pda/overview',
-            'pda/barcode-scan',
-            'pda/inbound-scan',
-            'pda/outbound-scan',
-            'pda/stock-taking-scan',
-            'pda/offline-first',
-            'pda/sync-queue',
-            'pda/duplicate-scan',
-          ],
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: '재고·발주',
-      link: {type: 'doc', id: 'inventory/overview'},
-      items: [
-        'inventory/overview',
-        'inventory/stock-ledger',
-        'inventory/book-stock-vs-actual-stock',
-        'inventory/available-stock',
-        'inventory/beginning-ending-stock',
-        'inventory/adjustment',
-        'inventory/safety-stock',
-        'inventory/stock-closing',
-        {
-          type: 'category',
-          label: '발주',
-          link: {type: 'doc', id: 'ordering/overview'},
-          items: [
-            'ordering/overview',
-            'ordering/ordering-process',
-            'ordering/purchase-order',
-            'ordering/reorder-quantity',
-            'ordering/minimum-order-unit',
-            'ordering/ordering-to-inbound',
-          ],
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'SCM',
-      link: {type: 'doc', id: 'scm/overview'},
-      items: [
-        'scm/overview',
-        'scm/demand-forecasting',
-        'scm/sop',
-        'scm/supply-planning',
-        'scm/distribution-planning',
-        'scm/lead-time-service-level',
-        'scm/supplier-collaboration',
-        'scm/visibility-kpi',
-        'scm/bullwhip-effect',
-        'scm/data-model-batch',
-      ],
-    },
-    {
-      type: 'category',
-      label: '배송·반품',
-      link: {type: 'doc', id: 'delivery-return/tms'},
-      items: [
-        'delivery-return/tms',
-        'delivery-return/delivery-process',
-        'delivery-return/invoice-waybill',
-        'delivery-return/courier-integration',
-        'delivery-return/delivery-tracking',
-        'delivery-return/partial-delivery',
-        'delivery-return/return-process',
-        'delivery-return/exchange-process',
-        'delivery-return/refund-process',
-        'delivery-return/return-management',
-      ],
-    },
-    {
-      type: 'category',
-      label: '정산·마감',
-      link: {type: 'doc', id: 'settlement-closing/settlement'},
-      items: [
-        'settlement-closing/settlement',
-        'settlement-closing/sales-settlement',
-        'settlement-closing/purchase-settlement',
-        'settlement-closing/payment-reconciliation',
-        'settlement-closing/receivables',
-        'settlement-closing/platform-fee',
-        'settlement-closing/tax-invoice',
-        'settlement-closing/daily-closing',
-        'settlement-closing/monthly-closing',
-      ],
-    },
-    {
-      type: 'category',
-      label: '연동',
-      link: {type: 'doc', id: 'integration/overview'},
-      items: [
-        'integration/overview',
-        'integration/erp-wms',
-        'integration/oms-wms',
-        'integration/pos-erp',
-        'integration/courier',
-        'integration/external-mall',
-        'integration/payment-gateway',
-        'integration/edi',
-        'integration/interface-table',
-        'integration/retry',
-        'integration/idempotency',
-      ],
-    },
-    {
-      type: 'category',
-      label: '개발자노트',
-      link: {type: 'doc', id: 'dev-notes/status-design'},
-      items: [
-        'dev-notes/status-design',
-        'dev-notes/inventory-deduction-timing',
-        'dev-notes/confirmation-cancel-logic',
-        'dev-notes/concurrency',
-        'dev-notes/batch',
-        'dev-notes/table-design',
-        'dev-notes/api-design',
-        'dev-notes/rag-ai-guide',
-        'dev-notes/performance',
-      ],
-    },
-    {
-      type: 'category',
-      label: '업데이트 노트',
-      link: {type: 'doc', id: 'update-notes/overview'},
-      items: ['update-notes/overview'],
-    },
-    {
-      type: 'category',
-      label: '문의',
-      link: {type: 'doc', id: 'contact/contact'},
-      items: ['contact/contact', 'privacy/privacy-policy'],
-    },
+  startSidebar: [
+    group('개요', ['intro', 'system-boundaries', 'scm/overview']),
+    group('시스템별 역할', [
+      'erp/overview',
+      {type: 'ref', id: 'order-sales/oms', label: 'OMS'},
+      {type: 'ref', id: 'wms/overview', label: 'WMS'},
+      {type: 'ref', id: 'pda/overview', label: 'PDA'},
+      {type: 'ref', id: 'delivery-return/tms', label: 'TMS'},
+    ]),
+  ],
+
+  masterDataSidebar: [
+    group('공통', [
+      'master-data/overview',
+      {type: 'doc', id: 'erp/master-data', label: 'ERP 기준정보 배포'},
+      'master-data/external-code-mapping',
+    ]),
+    group('상품', [
+      'master-data/product-master',
+      'master-data/barcode',
+      'master-data/unit',
+      'master-data/price',
+    ]),
+    group('거래처·창고', ['master-data/partner-master', 'master-data/warehouse-location']),
+  ],
+
+  orderSalesSidebar: [
+    group('주문', [
+      'order-sales/oms',
+      'order-sales/order-process',
+      'order-sales/order-status',
+      'order-sales/order-inventory-reservation',
+    ]),
+    group('취소', ['order-sales/order-cancel', 'order-sales/partial-cancel']),
+    group('판매', ['order-sales/pos', 'order-sales/sales-confirmation']),
+  ],
+
+  purchaseInventorySidebar: [
+    group('발주', [
+      'ordering/overview',
+      'ordering/ordering-process',
+      'ordering/purchase-order',
+      'ordering/reorder-quantity',
+      'ordering/minimum-order-unit',
+      'ordering/ordering-to-inbound',
+    ]),
+    group('재고', [
+      'inventory/overview',
+      'inventory/stock-ledger',
+      'inventory/book-stock-vs-actual-stock',
+      'inventory/available-stock',
+      'inventory/beginning-ending-stock',
+      'inventory/adjustment',
+      'inventory/safety-stock',
+      'inventory/stock-closing',
+    ]),
+  ],
+
+  logisticsSidebar: [
+    group('창고(WMS)', [
+      'wms/overview',
+      'wms/inbound',
+      'wms/outbound',
+      'wms/picking-packing-inspection',
+      'wms/location',
+      'wms/inventory-move',
+      'wms/stock-taking',
+      'wms/confirmation-cancel',
+    ]),
+    group('PDA', [
+      'pda/overview',
+      'pda/barcode-scan',
+      'pda/inbound-scan',
+      'pda/outbound-scan',
+      'pda/stock-taking-scan',
+      'pda/offline-first',
+      'pda/sync-queue',
+      'pda/duplicate-scan',
+    ]),
+    group('배송', [
+      'delivery-return/tms',
+      'delivery-return/delivery-process',
+      'delivery-return/invoice-waybill',
+      'delivery-return/courier-integration',
+      'delivery-return/delivery-tracking',
+      'delivery-return/partial-delivery',
+    ]),
+    group('반품', [
+      'delivery-return/return-process',
+      {type: 'doc', id: 'wms/return-process', label: '반품 입고(WMS)'},
+      'delivery-return/exchange-process',
+      'delivery-return/refund-process',
+      'delivery-return/return-management',
+    ]),
+  ],
+
+  settlementSidebar: [
+    group('정산', [
+      'settlement-closing/settlement',
+      'settlement-closing/sales-settlement',
+      'settlement-closing/purchase-settlement',
+      'settlement-closing/payment-reconciliation',
+      'settlement-closing/platform-fee',
+      'settlement-closing/receivables',
+      'settlement-closing/tax-invoice',
+    ]),
+    group('마감', ['settlement-closing/daily-closing', 'settlement-closing/monthly-closing']),
+    group('ERP 회계', [
+      'erp/purchase-sales',
+      'erp/settlement',
+      'erp/credit-limit',
+      'erp/closing',
+    ]),
+  ],
+
+  integrationSidebar: [
+    group('시스템 연동', [
+      'integration/overview',
+      'integration/erp-wms',
+      {type: 'doc', id: 'erp/erp-wms-integration', label: 'ERP-WMS 연동 (ERP 관점)'},
+      'integration/oms-wms',
+      'integration/pos-erp',
+      'integration/external-mall',
+      {type: 'doc', id: 'integration/courier', label: '택배사 API 연동'},
+      'integration/payment-gateway',
+      'integration/edi',
+    ]),
+    group('연동 설계', [
+      'integration/interface-table',
+      'integration/idempotency',
+      'integration/retry',
+    ]),
+  ],
+
+  devNotesSidebar: [
+    group('설계', ['dev-notes/status-design', 'dev-notes/table-design', 'dev-notes/api-design']),
+    group('재고·트랜잭션', [
+      'dev-notes/inventory-deduction-timing',
+      'dev-notes/concurrency',
+      'dev-notes/confirmation-cancel-logic',
+    ]),
+    group('운영', ['dev-notes/batch', 'dev-notes/performance']),
+    group('AI', ['dev-notes/rag-ai-guide']),
+  ],
+
+  infoSidebar: [
+    group('안내', ['update-notes/overview', 'contact/contact', 'privacy/privacy-policy']),
   ],
 };
 

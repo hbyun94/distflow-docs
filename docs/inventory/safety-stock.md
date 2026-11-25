@@ -18,7 +18,7 @@ sidebar_label: 안전재고
 
 ## 왜 필요한가
 
-재고를 너무 적게 가지면 결품이 발생하고, 너무 많이 가지면 보관 비용과 유통기한 폐기 위험이 커집니다. 안전재고는 서비스 수준과 비용 사이의 기준입니다. 같은 서비스 레벨이라도 수요가 들쭉날쭉한 상품, 공급사 납기가 불안정한 상품은 더 많은 안전재고가 필요합니다. 서비스 레벨과 리드타임의 정의는 [리드타임과 서비스 레벨](../scm/lead-time-service-level.md)에서 자세히 다룹니다.
+재고를 너무 적게 가지면 결품이 발생하고, 너무 많이 가지면 보관 비용과 유통기한 폐기 위험이 커집니다. 안전재고는 서비스 수준과 비용 사이의 기준입니다. 같은 서비스 레벨이라도 수요가 들쭉날쭉한 상품, 공급사 납기가 불안정한 상품은 더 많은 안전재고가 필요합니다.
 
 ## 계산 공식
 
@@ -158,5 +158,4 @@ create table item_safety_stock_policies (
 - [가용재고](./available-stock.md)
 - [재발주 수량](../ordering/reorder-quantity.md)
 - [발주 프로세스](../ordering/ordering-process.md)
-- [리드타임과 서비스 레벨](../scm/lead-time-service-level.md)
 - [최소 발주 단위](../ordering/minimum-order-unit.md)

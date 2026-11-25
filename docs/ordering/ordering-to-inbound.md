@@ -40,7 +40,7 @@ sequenceDiagram
   ERP->>ERP: 매입 확정
 ```
 
-1. **발주 확정**: 공급사 회신 수량이 발주 수량과 다르면 확정 수량 기준으로 입고 예정을 만듭니다. 공급사 회신 방식은 [공급사 협업](../scm/supplier-collaboration.md)을 참고합니다.
+1. **발주 확정**: 공급사 회신 수량이 발주 수량과 다르면 확정 수량 기준으로 입고 예정을 만듭니다.
 2. **ASN 수신**: 한 발주가 여러 번에 나뉘어 출하되면 ASN도 여러 건입니다. ASN 라인은 반드시 발주 라인 ID를 참조합니다.
 3. **입고 예정 생성**: ASN이 있으면 ASN 기준, 없으면 발주 잔량 기준으로 만듭니다. ASN 없는 공급사는 도착 시점에 발주 번호를 스캔해 예정을 즉석 생성하기도 합니다.
 4. **검수·입고확정**: WMS가 실제 수량을 확인하고 재고 수불을 남깁니다. 자세한 내용은 [입고 프로세스](../wms/inbound.md)를 참고합니다.
@@ -151,5 +151,5 @@ WMS 실적은 재전송될 수 있으므로 `(inbound_order_line_id, confirm_seq
 - [입고 프로세스](../wms/inbound.md)
 - [매입/매출](../erp/purchase-sales.md)
 - [매입 정산](../settlement-closing/purchase-settlement.md)
-- [공급사 협업](../scm/supplier-collaboration.md)
+- [SCM이란](../scm/overview.md)
 - [ERP-WMS 연동](../integration/erp-wms.md)

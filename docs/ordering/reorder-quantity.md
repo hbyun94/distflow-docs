@@ -69,7 +69,7 @@ MOQ 240개 충족    →  최종 발주 288개
 MOQ 5 BOX(60개) 충족 →  최종 발주 84개
 ```
 
-정기 발주에서 안전재고가 R + L 기간을 덮어야 하는 이유는 이번 발주 이후 다음 검토일까지는 발주 기회가 없기 때문입니다. 안전재고 산정 자체는 [리드타임과 서비스 레벨](../scm/lead-time-service-level.md)과 [안전재고](../inventory/safety-stock.md)를 참고합니다.
+정기 발주에서 안전재고가 R + L 기간을 덮어야 하는 이유는 이번 발주 이후 다음 검토일까지는 발주 기회가 없기 때문입니다. 안전재고 산정 자체는 [안전재고](../inventory/safety-stock.md)를 참고합니다.
 
 ## MOQ와 배수 조정
 
@@ -103,7 +103,7 @@ adjusted = max(MOQ, ceil(need / mult) × mult)  (need > 0)
 | 반품 | 정상 반품 재입고는 판매에서 차감하지 않음 (수요 왜곡 방지) |
 | 신상품 | 유사 상품 수요로 대체하거나 수시 발주로 운영 |
 
-결품일을 평균에 포함하면 판매량이 낮게 잡히고, 다음 발주량도 줄어 결품이 반복되는 악순환이 생깁니다. 수요예측 고도화는 [공급계획과 MRP](../scm/supply-planning.md)에서 다룹니다.
+결품일을 평균에 포함하면 판매량이 낮게 잡히고, 다음 발주량도 줄어 결품이 반복되는 악순환이 생깁니다.
 
 ## 데이터 설계
 
@@ -154,5 +154,4 @@ CREATE TABLE replenishment_policies (
 - [최소 주문 단위](./minimum-order-unit.md)
 - [가용재고](../inventory/available-stock.md)
 - [발주 프로세스](./ordering-process.md)
-- [리드타임과 서비스 레벨](../scm/lead-time-service-level.md)
-- [공급계획과 MRP](../scm/supply-planning.md)
+- [SCM이란](../scm/overview.md)

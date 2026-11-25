@@ -99,4 +99,4 @@ flowchart LR
 - [발주에서 입고까지](./ordering-to-inbound.md)
 - [안전재고](../inventory/safety-stock.md)
 - [입고 프로세스](../wms/inbound.md)
-- [공급계획과 MRP](../scm/supply-planning.md)
+- [SCM이란](../scm/overview.md)

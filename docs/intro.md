@@ -23,7 +23,8 @@ DistFlow는 유통 시스템을 개발자 관점에서 정리하는 문서 사�
 5. TMS 또는 택배사 연동으로 송장과 배송 추적을 처리합니다.
 6. 반품, 교환, 환불이 들어오면 재고와 정산을 다시 조정합니다.
 7. ERP에서 매출, 매입, 정산, 일마감, 월마감을 확정합니다.
-8. SCM은 이 실행 데이터를 바탕으로 수요를 예측하고 발주·보충·재고 배치 계획을 세워 다음 사이클을 준비합니다.
+
+이 전체 흐름(발주부터 배송·반품·정산까지)을 묶어 부르는 업무 개념이 SCM입니다. 자세한 내용은 [SCM이란](./scm/overview.md)과 [시스템 경계](./system-boundaries.md)를 참고합니다.
 
 ## 개발자가 주의할 점
 
@@ -39,5 +40,6 @@ DistFlow는 유통 시스템을 개발자 관점에서 정리하는 문서 사�
 - [WMS 출고 프로세스](./wms/outbound.md)
 - [배송 프로세스](./delivery-return/delivery-process.md)
 - [재고 수불부](./inventory/stock-ledger.md)
-- [SCM 개요](./scm/overview.md)
+- [SCM이란](./scm/overview.md)
+- [시스템 경계](./system-boundaries.md)
 - [인터페이스 테이블](./integration/interface-table.md)
