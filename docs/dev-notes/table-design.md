@@ -131,7 +131,7 @@ API는 테이블을 직접 드러내기보다 업무 행위를 기준으로 만�
 | `outbound_orders` | `outbound_status` | `REQUESTED`, `PICKING`, `PACKED`, `CONFIRMED` |
 | `deliveries` | `delivery_status` | `INVOICED`, `SHIPPED`, `DELIVERED` |
 | `returns` | `return_status` | `REQUESTED`, `ARRIVED`, `INSPECTED`, `REFUNDED` |
-| `interface_messages` | `status` | `PENDING`, `PROCESSING`, `SUCCESS`, `FAILED` |
+| `interface_messages` | `status` | `READY`, `PROCESSING`, `SUCCESS`, `FAILED`, `RETRY_WAITING` |
 
 하나의 `status` 이름을 모든 테이블에 재사용하면 의미가 흐려진다. `CONFIRMED`가 주문 확정인지, 출고 확정인지, 정산 확정인지 분명하지 않기 때문이다.
 
