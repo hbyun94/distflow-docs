@@ -168,11 +168,16 @@ CREATE TABLE stock_ledger (
   product_id BIGINT NOT NULL,
   warehouse_id BIGINT NOT NULL,
   location_id BIGINT NULL,
+  lot_no VARCHAR(50) NULL,
+  stock_status VARCHAR(20) NOT NULL DEFAULT 'AVAILABLE',
   movement_type VARCHAR(30) NOT NULL,
   qty DECIMAL(18, 3) NOT NULL,
   source_type VARCHAR(30) NOT NULL,
   source_id BIGINT NOT NULL,
   reason_code VARCHAR(30) NULL,
+  reversal_of_ledger_id BIGINT NULL,
+  occurred_at TIMESTAMP NOT NULL,   -- 실물 발생 시각
+  posting_date DATE NOT NULL,       -- 귀속 업무일자 (마감 기준)
   created_at TIMESTAMP NOT NULL
 );
 

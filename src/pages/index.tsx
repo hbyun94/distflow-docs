@@ -32,6 +32,11 @@ const topics = [
     to: '/docs/inventory/overview',
   },
   {
+    title: 'SCM',
+    description: '수요예측, S&OP, 공급계획·MRP, 다중 창고 배치, 리드타임·서비스 레벨, 공급사 협업, KPI를 다룹니다.',
+    to: '/docs/scm/overview',
+  },
+  {
     title: '배송·반품',
     description: 'TMS, 송장, 택배사 연동, 배송 추적, 반품 검수, 교환, 환불, 반품 관리를 다룹니다.',
     to: '/docs/delivery-return/tms',
@@ -59,6 +64,7 @@ const recommendations = [
   {label: '재고 수불부', to: '/docs/inventory/stock-ledger'},
   {label: '재고 차감 타이밍', to: '/docs/dev-notes/inventory-deduction-timing'},
   {label: '상태값 설계', to: '/docs/dev-notes/status-design'},
+  {label: 'SCM 개요', to: '/docs/scm/overview'},
   {label: '업데이트 노트', to: '/docs/update-notes/overview'},
 ];
 

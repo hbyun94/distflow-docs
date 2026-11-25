@@ -113,6 +113,23 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: 'category',
+      label: 'SCM',
+      link: {type: 'doc', id: 'scm/overview'},
+      items: [
+        'scm/overview',
+        'scm/demand-forecasting',
+        'scm/sop',
+        'scm/supply-planning',
+        'scm/distribution-planning',
+        'scm/lead-time-service-level',
+        'scm/supplier-collaboration',
+        'scm/visibility-kpi',
+        'scm/bullwhip-effect',
+        'scm/data-model-batch',
+      ],
+    },
+    {
+      type: 'category',
       label: '배송·반품',
       link: {type: 'doc', id: 'delivery-return/tms'},
       items: [

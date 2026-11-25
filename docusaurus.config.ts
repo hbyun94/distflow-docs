@@ -71,6 +71,7 @@ const config: Config = {
         {to: '/docs/order-sales/oms', label: '주문·판매', position: 'left', activeBasePath: 'docs/order-sales'},
         {to: '/docs/wms/overview', label: '물류·창고', position: 'left', activeBaseRegex: '/docs/(wms|pda)/'},
         {to: '/docs/inventory/overview', label: '재고·발주', position: 'left', activeBaseRegex: '/docs/(inventory|ordering)/'},
+        {to: '/docs/scm/overview', label: 'SCM', position: 'left', activeBasePath: 'docs/scm'},
         {to: '/docs/delivery-return/tms', label: '배송·반품', position: 'left', activeBasePath: 'docs/delivery-return'},
         {to: '/docs/settlement-closing/settlement', label: '정산·마감', position: 'left', activeBasePath: 'docs/settlement-closing'},
         {to: '/docs/integration/overview', label: '연동', position: 'left', activeBasePath: 'docs/integration'},

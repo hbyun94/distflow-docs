@@ -86,7 +86,7 @@ flowchart TD
 create table stock_ledger (
   id bigint primary key,
   movement_type varchar(40) not null,
-  item_id varchar(50) not null,
+  product_id varchar(50) not null,
   warehouse_id varchar(50) not null,
   location_id varchar(50),
   quantity numeric(18, 3) not null,
