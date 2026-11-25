@@ -25,17 +25,17 @@ sidebar_label: 결제 대사
 
 ```mermaid
 sequenceDiagram
-  participant OMS as "OMS 결제"
-  participant PG as "PG사"
-  participant REC as "대사 배치"
-  participant BANK as "입금 계좌"
-  OMS->>PG: "승인/취소 요청"
-  PG-->>OMS: "승인번호, TID"
-  PG->>REC: "D+1 거래내역 파일"
-  REC->>REC: "TID 기준 건별 매칭"
-  PG->>BANK: "T+n 정산 입금"
-  BANK->>REC: "입금 내역"
-  REC->>REC: "입금액 = 승인 - 취소 - 수수료 검증"
+  participant OMS as OMS 결제
+  participant PG as PG사
+  participant REC as 대사 배치
+  participant BANK as 입금 계좌
+  OMS->>PG: 승인/취소 요청
+  PG-->>OMS: 승인번호, TID
+  PG->>REC: D+1 거래내역 파일
+  REC->>REC: TID 기준 건별 매칭
+  PG->>BANK: T+n 정산 입금
+  BANK->>REC: 입금 내역
+  REC->>REC: 입금액 = 승인 - 취소 - 수수료 검증
 ```
 
 1. **거래 대사(D+1)**: 전일 승인·취소 내역을 PG 거래내역 파일과 TID 기준으로 건별 매칭합니다.

@@ -94,7 +94,7 @@ CREATE TABLE purchase_settlement_lines (
   id BIGINT PRIMARY KEY,
   settlement_id BIGINT NULL,
   supplier_id BIGINT NOT NULL,              -- 공급사(partners.id)
-  purchase_order_id BIGINT NULL,            -- 발주
+  po_id BIGINT NULL,            -- 발주
   line_type VARCHAR(20) NOT NULL,           -- INBOUND / RETURN / PRICE_ADJ / REBATE
   source_type VARCHAR(30) NOT NULL,         -- INBOUND_LINE / RETURN_OUT_LINE / MANUAL
   source_id BIGINT NOT NULL,

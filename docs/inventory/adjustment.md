@@ -119,7 +119,7 @@ create table stock_adjustments (
 create table stock_adjustment_lines (
   id                 bigint primary key,
   adjustment_id      bigint not null references stock_adjustments(id),
-  item_id            varchar(50) not null,
+  product_id            varchar(50) not null,
   location_id        varchar(50) not null,
   lot_no             varchar(50) not null default '-',
   stock_status       varchar(20) not null,
@@ -128,7 +128,7 @@ create table stock_adjustment_lines (
   adjust_qty         numeric(18, 3) not null,          -- 반영할 증감 수량 (+/-)
   unit_cost          numeric(18, 4),                   -- 반영 시점 확정 단가
   ledger_id          bigint,                           -- 생성된 stock_ledger.id
-  unique (adjustment_id, item_id, location_id, lot_no, stock_status)
+  unique (adjustment_id, product_id, location_id, lot_no, stock_status)
 );
 ```
 

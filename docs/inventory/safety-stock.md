@@ -115,7 +115,7 @@ flowchart TD
 ```sql
 create table item_safety_stock_policies (
   id                    bigint primary key,
-  item_id               varchar(50) not null,
+  product_id               varchar(50) not null,
   warehouse_id          varchar(50) not null,
   service_level         numeric(5, 4) not null,      -- 0.9500
   avg_daily_demand      numeric(18, 3),              -- d
@@ -128,7 +128,7 @@ create table item_safety_stock_policies (
   effective_ss_qty      numeric(18, 3) not null,     -- 실제 적용값
   reorder_point_qty     numeric(18, 3) not null,
   calculated_at         timestamp not null,
-  unique (item_id, warehouse_id)
+  unique (product_id, warehouse_id)
 );
 ```
 

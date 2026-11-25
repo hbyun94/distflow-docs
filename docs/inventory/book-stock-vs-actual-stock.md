@@ -88,7 +88,7 @@ ITEM-A, WH-01 실사 결과입니다. 실사 기준 시점은 10:00, 카운트 �
 select l.location_id, l.movement_type, sum(l.quantity) as qty_after_baseline
   from stock_ledger l
   join stock_count_lines c
-    on c.item_id = l.item_id
+    on c.product_id = l.product_id
    and c.location_id = l.location_id
  where c.count_id = :count_id
    and l.occurred_at >  c.baseline_at        -- 장부 스냅샷 시점
@@ -99,12 +99,12 @@ select l.location_id, l.movement_type, sum(l.quantity) as qty_after_baseline
 **위치 차이 후보 찾기** — 품목 합계는 맞는데 로케이션별로 엇갈리는 경우입니다.
 
 ```sql
-select item_id,
+select product_id,
        sum(counted_qty - baseline_qty)                as net_diff,
        sum(abs(counted_qty - baseline_qty))           as gross_diff
   from stock_count_lines
  where count_id = :count_id
- group by item_id
+ group by product_id
 having sum(abs(counted_qty - baseline_qty)) > 0
    and abs(sum(counted_qty - baseline_qty)) < sum(abs(counted_qty - baseline_qty));
 -- net_diff 가 gross_diff 보다 작으면 일부가 위치 차이로 상쇄됨
@@ -116,7 +116,7 @@ having sum(abs(counted_qty - baseline_qty)) > 0
 create table stock_count_lines (
   id              bigint primary key,
   count_id        bigint not null,                -- 실사 문서
-  item_id         varchar(50) not null,
+  product_id         varchar(50) not null,
   location_id     varchar(50) not null,
   lot_no          varchar(50) not null default '-',
   baseline_qty    numeric(18, 3) not null,        -- 기준 시점 장부 수량
@@ -127,7 +127,7 @@ create table stock_count_lines (
   counted_at      timestamp,
   diff_cause      varchar(20),                    -- TIMING, LOCATION, LOT, UNIT, MISPICK, INTERFACE, LOSS
   adjustment_id   bigint,                         -- 생성된 stock_adjustments.id
-  unique (count_id, item_id, location_id, lot_no)
+  unique (count_id, product_id, location_id, lot_no)
 );
 ```
 

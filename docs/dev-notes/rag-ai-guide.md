@@ -18,7 +18,7 @@ sidebar_label: RAG 기반 AI Guide
 
 ```mermaid
 flowchart TD
-    A[사용자 질문] --> B[/api/ask]
+    A[사용자 질문] --> B["/api/ask"]
     B --> C[RAG_PASSWORD 검증]
     C --> D[질문 Embedding 생성]
     D --> E[vector-index.json 로드]

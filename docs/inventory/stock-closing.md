@@ -86,7 +86,7 @@ create table stock_closing_periods (
 create table stock_closing_balances (
   id               bigint primary key,
   closing_period   char(7) not null references stock_closing_periods(closing_period),
-  item_id          varchar(50) not null,
+  product_id          varchar(50) not null,
   warehouse_id     varchar(50) not null,
   stock_status     varchar(20) not null,         -- AVAILABLE, HOLD, DAMAGED, IN_TRANSIT
   beginning_qty    numeric(18, 3) not null,
@@ -97,7 +97,7 @@ create table stock_closing_balances (
   closing_amount   numeric(18, 2),               -- ERP 원가 계산 후 회신값
   last_ledger_id   bigint not null,              -- 스냅샷에 포함된 마지막 수불 id
   created_at       timestamp not null,
-  unique (closing_period, item_id, warehouse_id, stock_status),
+  unique (closing_period, product_id, warehouse_id, stock_status),
   check (closing_qty = beginning_qty + inbound_qty - outbound_qty + adjust_qty)
 );
 ```

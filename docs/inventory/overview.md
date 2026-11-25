@@ -62,18 +62,18 @@ stateDiagram-v2
 
 | 차원 | 컬럼 | 필요한 이유 |
 | --- | --- | --- |
-| 품목 | `item_id` | 기본 단위. 기준 단위(EA)로 저장 |
+| 품목 | `product_id` | 기본 단위. 기준 단위(EA)로 저장 |
 | 창고 | `warehouse_id` | 회계·마감·출고 지시의 기본 단위 |
 | 로케이션 | `location_id` | 피킹 경로, 실사 단위 |
 | 로트 | `lot_no` | 리콜·추적, 제조 단위 품질 관리 |
 | 유통기한 | `expiry_date` | FEFO 출고, 임박 재고 판매 제한 |
 | 상태 | `stock_status` | 판매 가능 여부 |
 
-차원을 모두 두면 현재고 행 수가 급격히 늘어납니다. 그래서 주문 예약은 `item_id × warehouse_id` 수준에서 하고, 로케이션·로트 할당은 WMS가 출고 지시 단계에서 결정하는 2단계 할당이 일반적입니다.
+차원을 모두 두면 현재고 행 수가 급격히 늘어납니다. 그래서 주문 예약은 `product_id × warehouse_id` 수준에서 하고, 로케이션·로트 할당은 WMS가 출고 지시 단계에서 결정하는 2단계 할당이 일반적입니다.
 
 ```text
-OMS 예약 단위    : item_id × warehouse_id × stock_status(AVAILABLE)
-WMS 할당 단위    : item_id × warehouse_id × location_id × lot_no × expiry_date
+OMS 예약 단위    : product_id × warehouse_id × stock_status(AVAILABLE)
+WMS 할당 단위    : product_id × warehouse_id × location_id × lot_no × expiry_date
 수불부 기록 단위 : WMS 할당 단위 + movement_type + source 문서
 ```
 
@@ -102,7 +102,7 @@ flowchart LR
 -- 현재고: 차원별 1행. 수불부 합계와 항상 일치해야 하는 결과 테이블
 create table stock_snapshots (
   id            bigint primary key,
-  item_id       varchar(50) not null,
+  product_id       varchar(50) not null,
   warehouse_id  varchar(50) not null,
   location_id   varchar(50) not null,
   lot_no        varchar(50) not null default '-',   -- 로트 미관리 품목은 '-'
@@ -113,7 +113,7 @@ create table stock_snapshots (
   picking_qty   numeric(18, 3) not null default 0,  -- 작업중재고
   version       bigint not null default 0,
   updated_at    timestamp not null,
-  unique (item_id, warehouse_id, location_id, lot_no, stock_status)
+  unique (product_id, warehouse_id, location_id, lot_no, stock_status)
 );
 ```
 

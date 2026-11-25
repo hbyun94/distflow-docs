@@ -80,7 +80,7 @@ update stock_snapshots
    set reserved_qty = reserved_qty + :qty,
        version      = version + 1,
        updated_at   = now()
- where item_id      = :item_id
+ where product_id      = :product_id
    and warehouse_id = :warehouse_id
    and location_id  = :location_id
    and stock_status = 'AVAILABLE'
@@ -93,7 +93,7 @@ update stock_snapshots
 ```sql
 select id, on_hand_qty - reserved_qty - picking_qty as free_qty
   from stock_snapshots
- where item_id = :item_id and warehouse_id = :warehouse_id
+ where product_id = :product_id and warehouse_id = :warehouse_id
    and stock_status = 'AVAILABLE'
  order by expiry_date, id      -- FEFO, 잠금 순서 고정
    for update;
@@ -109,7 +109,7 @@ select id, on_hand_qty - reserved_qty - picking_qty as free_qty
 create table stock_reservations (
   id              bigint primary key,
   order_line_id   bigint not null,
-  item_id         varchar(50) not null,
+  product_id         varchar(50) not null,
   warehouse_id    varchar(50) not null,
   reserved_qty    numeric(18, 3) not null,
   released_qty    numeric(18, 3) not null default 0,  -- 취소/만료로 해제된 수량

@@ -68,18 +68,18 @@ ITEM-A, WH-01, 2026년 11월 수불 예시입니다.
 **기간 기말재고 계산** — 전기 마감 기말 + 당기 수불
 
 ```sql
-select b.item_id, b.warehouse_id,
+select b.product_id, b.warehouse_id,
        b.closing_qty                         as beginning_qty,
        coalesce(sum(l.quantity), 0)          as movement_qty,
        b.closing_qty + coalesce(sum(l.quantity), 0) as ending_qty
   from stock_closing_balances b
   left join stock_ledger l
-         on l.item_id = b.item_id
+         on l.product_id = b.product_id
         and l.warehouse_id = b.warehouse_id
         and l.posting_date >= date '2026-11-01'
         and l.posting_date <  date '2026-12-01'
  where b.closing_period = '2026-10'
- group by b.item_id, b.warehouse_id, b.closing_qty;
+ group by b.product_id, b.warehouse_id, b.closing_qty;
 ```
 
 10월 마감 이후 처음 생긴 품목은 `stock_closing_balances`에 행이 없으므로, 실제 운영에서는 품목·창고 목록을 `full outer join` 또는 union으로 만들고 기초재고를 0으로 채웁니다.
@@ -88,28 +88,28 @@ select b.item_id, b.warehouse_id,
 
 ```sql
 with expected as (
-  select item_id, warehouse_id, sum(qty) as expected_qty
+  select product_id, warehouse_id, sum(qty) as expected_qty
     from (
-      select item_id, warehouse_id, closing_qty as qty
+      select product_id, warehouse_id, closing_qty as qty
         from stock_closing_balances where closing_period = '2026-10'
       union all
-      select item_id, warehouse_id, quantity
+      select product_id, warehouse_id, quantity
         from stock_ledger where posting_date >= date '2026-11-01'
     ) t
-   group by item_id, warehouse_id
+   group by product_id, warehouse_id
 ), actual as (
-  select item_id, warehouse_id, sum(on_hand_qty) as on_hand_qty
+  select product_id, warehouse_id, sum(on_hand_qty) as on_hand_qty
     from stock_snapshots
    where stock_status <> 'IN_TRANSIT'
-   group by item_id, warehouse_id
+   group by product_id, warehouse_id
 )
-select coalesce(e.item_id, a.item_id) as item_id,
+select coalesce(e.product_id, a.product_id) as product_id,
        coalesce(e.warehouse_id, a.warehouse_id) as warehouse_id,
        e.expected_qty, a.on_hand_qty,
        coalesce(a.on_hand_qty, 0) - coalesce(e.expected_qty, 0) as diff_qty
   from expected e
   full outer join actual a
-    on a.item_id = e.item_id and a.warehouse_id = e.warehouse_id
+    on a.product_id = e.product_id and a.warehouse_id = e.warehouse_id
  where coalesce(a.on_hand_qty, 0) <> coalesce(e.expected_qty, 0);
 ```
 
@@ -122,12 +122,12 @@ select coalesce(e.item_id, a.item_id) as item_id,
 ```sql
 create table stock_daily_summaries (
   summary_date   date not null,
-  item_id        varchar(50) not null,
+  product_id        varchar(50) not null,
   warehouse_id   varchar(50) not null,
   movement_type  varchar(40) not null,
   quantity       numeric(18, 3) not null,   -- 해당 일·유형의 수불 합계
   ledger_count   int not null,
-  primary key (summary_date, item_id, warehouse_id, movement_type)
+  primary key (summary_date, product_id, warehouse_id, movement_type)
 );
 ```
 
