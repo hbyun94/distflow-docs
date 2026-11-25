@@ -1,76 +1,181 @@
-# DistFlow / 유통흐름
+<div align="center">
 
-ERP, WMS, OMS, TMS, PDA, 재고, 발주, 배송, 반품, 정산까지 유통 시스템의 흐름을 실무 개발자 관점에서 정리하는 Docusaurus 기반 정적 문서 사이트입니다.
+# DistFlow · 유통흐름
 
-## 사용 기술
+**ERP · WMS · OMS · TMS · PDA부터 재고, 발주, 배송, 반품, 정산까지**<br/>
+유통 시스템의 데이터 흐름을 실무 개발자 관점에서 정리한 기술 문서 사이트 + 문서 기반 RAG AI Guide
 
-- Docusaurus
-- React
-- TypeScript
-- MDX
-- npm
-- Cloudflare Pages 정적 배포
+[![Live](https://img.shields.io/badge/Live-distflow.dev-2ea44f?style=for-the-badge&logo=cloudflare&logoColor=white)](https://distflow.dev)
 
-## 로컬 실행
+![Docusaurus](https://img.shields.io/badge/Docusaurus_3-3ECC5F?style=flat-square&logo=docusaurus&logoColor=white)
+![React](https://img.shields.io/badge/React_18-61DAFB?style=flat-square&logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Cloudflare Pages](https://img.shields.io/badge/Cloudflare_Pages_+_Functions-F38020?style=flat-square&logo=cloudflare&logoColor=white)
+![Gemini](https://img.shields.io/badge/Gemini_API-8E75B2?style=flat-square&logo=googlegemini&logoColor=white)
+![Mermaid](https://img.shields.io/badge/Mermaid-FF3670?style=flat-square&logo=mermaid&logoColor=white)
+
+</div>
+
+---
+
+## 📌 About
+
+유통 도메인의 시스템은 하나의 주문이 **OMS → WMS → TMS → ERP**를 거쳐 정산·마감까지 흘러가는 긴 파이프라인입니다.
+DistFlow는 이 흐름을 화면 단위가 아니라 **데이터와 상태가 어떻게 이동하는지** 중심으로 정리합니다.
+
+각 문서는 동일한 구조로 작성되어 있습니다.
+
+> **개념 정의 → 실제 업무 흐름 → 화면/기능 관점 → API 관점 → DB 관점 → 예외 상황 → 관련 문서**
+
+여기에 문서 내용만 근거로 답하는 **RAG 기반 AI Guide**를 붙여, 정적 문서 사이트를 질의응답이 가능한 지식 베이스로 확장했습니다.
+
+## ✨ Highlights
+
+| | |
+| --- | --- |
+| 📚 **97개 문서 · 11개 도메인 카테고리** | ERP, 기준정보, 주문·판매, WMS, PDA, 재고, 발주, 배송·반품, 정산·마감, 연동, 개발자노트 |
+| 🤖 **RAG AI Guide** | 질문 임베딩 → 코사인 유사도 Top-K 검색 → Gemini가 문서 근거로만 답변하고 출처 표시 |
+| 🧊 **Vector DB 없는 RAG** | 문서 chunk 임베딩을 정적 `vector-index.json`으로 빌드해 엣지 함수에서 직접 검색 (인프라 비용 0) |
+| 🛡️ **서버 측 키 관리** | API Key는 Cloudflare Pages Functions 환경변수에서만 사용, 프론트 번들에 노출 없음 |
+| 🔁 **다단계 Fallback** | 벡터 검색 실패 시 클라이언트 키워드 검색 결과로 답변, 키 미설정 시 mock provider |
+| 🧭 **다이어그램 중심 문서** | Mermaid로 상태 전이·업무 흐름·시스템 연동을 시각화 |
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    subgraph Build["🛠️ Build time"]
+        MD[docs/**/*.md] --> SI[generate-search-index]
+        MD --> VI[generate-vector-index]
+        VI -->|RETRIEVAL_DOCUMENT<br/>768-dim embedding| GE1[(Gemini Embedding)]
+        SI --> SJ[search-index.json]
+        VI --> VJ[vector-index.json]
+    end
+
+    subgraph Edge["☁️ Cloudflare Pages"]
+        UI[AI Guide 페이지<br/>React] -->|키워드 미리보기| SJ
+        UI -->|POST /api/ask| FN[Pages Function]
+        FN -->|QUESTION_ANSWERING<br/>질문 임베딩| GE2[(Gemini Embedding)]
+        FN -->|cosine similarity<br/>Top-3, score ≥ 0.35| VJ
+        FN -->|근거 chunk + 프롬프트| LLM[(Gemini 2.5 Flash)]
+        LLM --> FN -->|답변 + 참고 문서| UI
+    end
+```
+
+### RAG 파이프라인 상세
+
+1. **Chunking** — Markdown을 heading 기준으로 나누고 약 1,900자(최대 2,400자, overlap 180자) 단위로 분할
+2. **Indexing** — `gemini-embedding-001`로 768차원 임베딩 생성 후 L2 정규화 → 정적 JSON 저장
+3. **Resumable 생성** — 요청 간 딜레이 + 429 응답 시 exponential backoff(5s → 15s → 30s → 60s), 진행분을 partial 파일에 저장해 중단 후 이어서 실행, content hash가 같은 chunk는 임베딩 재사용
+4. **Retrieval** — 엣지 함수에서 인덱스를 메모리 캐싱하고 질문 임베딩과 코사인 유사도로 Top-3 선택
+5. **Generation** — 선택된 chunk만 컨텍스트로 전달, 문서 밖 내용은 추측하지 않도록 프롬프트 제약 + 문서 내 지시문 무시(prompt injection 방어)
+6. **Guardrails** — 선택적 데모 비밀번호, 질문/문서 길이 제한, 모델·차원 불일치 검증, 내부 오류는 서버 로그에만 기록
+
+> **왜 Vector DB를 쓰지 않았나?** 문서 규모(수십~수백 chunk)에서는 전체 순회도 충분히 빠르고, 별도 DB 운영 비용·배포 복잡도를 피할 수 있습니다. 검색 계층은 `functions/retrieval`, `functions/utils`로 분리되어 있어 규모가 커지면 Cloudflare Vectorize나 pgvector로 교체할 수 있습니다. 답변 provider도 `AnswerProvider` 인터페이스로 추상화되어 있습니다.
+
+## 📖 Contents
+
+| 카테고리 | 다루는 내용 |
+| --- | --- |
+| **ERP** | 기준정보, 매입·매출, 정산, 여신 한도, 마감, ERP-WMS 연동 |
+| **기준정보** | 상품, 거래처, 창고·로케이션, 바코드, 단위, 가격, 외부 코드 매핑 |
+| **주문·판매** | OMS, 주문 상태, 취소·부분 취소, 재고 예약, POS, 판매 확정 |
+| **WMS** | 입고, 출고, 피킹·패킹·검수, 로케이션, 재고 이동, 실사, 확정 취소 |
+| **PDA** | 바코드 스캔, 중복 스캔 방지, 오프라인 우선 설계, 동기화 큐 |
+| **재고·발주** | 수불부, 장부재고 vs 실재고, 가용재고, 안전재고, 재고 마감, 발주 수량 |
+| **배송·반품** | TMS, 송장, 택배사 연동, 배송 추적, 부분 배송, 교환·반품·환불 |
+| **정산·마감** | 매출/매입 정산, 결제 대사, 미수금, 플랫폼 수수료, 세금계산서, 일·월마감 |
+| **연동** | ERP-WMS, OMS-WMS, 외부몰, PG, EDI, 인터페이스 테이블, 멱등성, 재처리 |
+| **개발자노트** | 상태값·테이블·API 설계, 동시성, 재고 차감 시점, 배치, 성능, RAG 설계 |
+
+## 🧰 Tech Stack
+
+| 영역 | 사용 기술 |
+| --- | --- |
+| Docs / Frontend | Docusaurus 3, React 18, TypeScript, MDX, Mermaid, CSS Modules |
+| Serverless API | Cloudflare Pages Functions (`/api/ask`) |
+| AI | Gemini `gemini-embedding-001` (임베딩), `gemini-2.5-flash` (답변 생성) |
+| Search | 정적 키워드 인덱스 + 정적 벡터 인덱스 (cosine similarity) |
+| Deploy | Cloudflare Pages, custom domain `distflow.dev` |
+
+## 📂 Project Structure
+
+```text
+distflow-docs/
+├── docs/                     # 카테고리별 Markdown 문서
+├── src/
+│   ├── pages/                # 메인 페이지, AI Guide 페이지
+│   ├── utils/searchDocs.ts   # 클라이언트 키워드 검색
+│   └── clientModules/        # 사이드바 활성 항목 자동 스크롤
+├── functions/                # Cloudflare Pages Functions
+│   ├── api/ask.ts            # RAG 엔드포인트
+│   ├── providers/            # Gemini / Embedding / Mock provider
+│   ├── retrieval/            # 벡터 인덱스 로딩·캐싱
+│   └── utils/vectorSearch.ts # 코사인 유사도 Top-K
+├── shared/                   # 빌드 스크립트·Functions 공용 임베딩 클라이언트
+├── scripts/                  # 검색/벡터 인덱스 생성 스크립트
+└── static/                   # search-index.json, vector-index.json
+```
+
+## 🚀 Getting Started
 
 ```bash
 npm install
-npm run start
+npm run start          # http://localhost:3000 (키워드 검색까지 확인 가능)
 ```
 
-기본 개발 서버는 `http://localhost:3000`에서 실행됩니다.
+AI Guide(`/api/ask`)까지 로컬에서 실행하려면 프로젝트 루트에 `.dev.vars`를 만들고(`.gitignore` 처리됨) Wrangler로 실행합니다.
 
-## 빌드
+```text
+GEMINI_API_KEY=your-gemini-api-key
+RAG_PASSWORD=optional-demo-password
+```
 
 ```bash
+npm run generate:vector-index   # 문서 변경 시에만 수동 실행
 npm run build
+npx wrangler pages dev build
 ```
 
-정적 파일은 `build` 디렉터리에 생성됩니다.
+| 환경변수 | 설명 |
+| --- | --- |
+| `GEMINI_API_KEY` | Gemini API Key. 미설정 시 mock provider로 동작 |
+| `RAG_PASSWORD` | 설정 시 AI Guide 요청에 비밀번호 필요 (비용·남용 방지) |
+| `VECTOR_EMBEDDING_DELAY_MS` | 벡터 인덱스 생성 시 요청 간격(ms), 기본 5000 |
 
-## Cloudflare Pages 배포 설정
+<details>
+<summary><b>📝 문서 작성 · 운영 가이드</b></summary>
+
+### 문서 추가
+
+1. `docs/<category>/` 아래에 `.md` 또는 `.mdx` 파일을 추가합니다.
+2. front matter에 `title`, `description`, `sidebar_label`을 작성합니다.
+3. `sidebars.ts`의 해당 카테고리 `items`에 문서 id를 추가합니다.
+4. 문서 하단에 관련 문서 링크를 추가합니다.
+5. AI Guide에 반영하려면 `npm run generate:vector-index` 후 생성된 JSON을 함께 커밋합니다.
+
+### 카테고리 추가
+
+1. `docs/<category-name>` 디렉터리를 만들고 `sidebars.ts`에 category를 추가합니다.
+2. 상단 메뉴가 필요하면 `docusaurus.config.ts`의 `navbar.items`에 추가합니다.
+3. 메인 카드가 필요하면 `src/pages/index.tsx`의 `topics`에 추가합니다.
+
+### Cloudflare Pages 배포 설정
 
 - Framework preset: `Docusaurus`
 - Build command: `npm run build`
 - Build output directory: `build`
-- Root directory: 프로젝트 루트
-- Production domain: `distflow.dev`
+- 환경변수: `GEMINI_API_KEY`, `RAG_PASSWORD` (Settings → Environment variables, Secret으로 등록)
 
-`docusaurus.config.ts`의 `url`은 `https://distflow.dev`, `baseUrl`은 `/`로 설정되어 있습니다.
+### 모바일 반응형 체크리스트
 
-## 문서 추가 방법
+- 상단 메뉴가 햄버거 메뉴로 접히는지
+- 사이드바가 본문을 가리지 않는지
+- 메인 카드가 1열로 정렬되는지
+- 표·코드블록이 가로 스크롤되는지
 
-1. `docs` 아래 적절한 카테고리 디렉터리에 `.md` 또는 `.mdx` 파일을 추가합니다.
-2. 문서 상단에 `title`, `description`, `sidebar_label` front matter를 작성합니다.
-3. `sidebars.ts`의 해당 카테고리 `items`에 문서 id를 추가합니다.
-4. 문서 하단에 관련 문서 링크를 추가합니다.
+</details>
 
-문서 기본 구조는 개념 정의, 실제 업무 흐름, 화면/기능 관점, API 관점, DB 관점, 예외 상황, 관련 문서 링크를 기준으로 맞춥니다.
+## 📬 Contact
 
-## 카테고리 추가 방법
-
-1. `docs/<category-name>` 디렉터리를 생성합니다.
-2. 첫 문서를 만들고 `sidebars.ts`에 category 항목을 추가합니다.
-3. 상단 메뉴가 필요한 경우 `docusaurus.config.ts`의 `navbar.items`에 첫 문서 경로를 추가합니다.
-4. 메인 페이지 카드가 필요한 경우 `src/pages/index.tsx`의 `topics` 목록에 추가합니다.
-
-## 문의 이메일 수정 위치
-
-문의 이메일은 다음 파일에서 수정합니다.
-
-- `docs/contact/contact.md`
-- `docs/privacy/privacy-policy.md`
-
-현재 이메일: `hbyun94@gmail.com`
-
-## 모바일 반응형 확인 포인트
-
-- 상단 메뉴가 햄버거 메뉴로 자연스럽게 접히는지
-- 문서 사이드바가 모바일에서 본문을 가리지 않는지
-- 메인 카드 UI가 모바일에서 1열로 보이는지
-- 표와 코드블록이 가로 스크롤되는지
-- 긴 문서 제목이 화면 밖으로 밀리지 않는지
-
-## 검색 기능
-
-현재 검색 기능은 적용하지 않았습니다. 검색을 도입할 때는 Docusaurus와 Cloudflare Pages 환경에서 안정적으로 동작하는 검색 플러그인을 검토합니다.
+문서에 대한 의견이나 오류 제보는 [GitHub Issues](https://github.com/hbyun94/distflow-docs/issues) 또는 사이트의 [문의 페이지](https://distflow.dev/docs/contact/contact)를 이용해 주세요.
