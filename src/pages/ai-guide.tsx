@@ -112,7 +112,7 @@ export default function AiGuidePage(): ReactElement {
       <main className={styles.page}>
         <div className="container">
           <header className={styles.header}>
-            <span className={styles.badge}>Keyword RAG Demo</span>
+            <span className={styles.badge}>Embedding RAG</span>
             <Heading as="h1">DistFlow AI Guide</Heading>
             <p>{DESCRIPTION}</p>
           </header>
@@ -174,11 +174,11 @@ export default function AiGuidePage(): ReactElement {
 
           <section className={styles.panel} aria-labelledby="answer-title">
             <span className={styles.step}>STEP 3</span>
-            <Heading as="h2" id="answer-title">AI 답변 데모</Heading>
+            <Heading as="h2" id="answer-title">AI 답변</Heading>
             <p className={styles.help}>
               선택된 문서 내용을 Gemini에 전달해 답변을 생성합니다. 비밀번호는 서버 환경변수와 비교되며 저장하지 않습니다.
             </p>
-            <label className={styles.label} htmlFor="ai-guide-password">데모 비밀번호</label>
+            <label className={styles.label} htmlFor="ai-guide-password">접근 비밀번호</label>
             <input
               id="ai-guide-password"
               className={styles.input}

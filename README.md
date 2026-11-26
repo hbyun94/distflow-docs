@@ -72,7 +72,7 @@ flowchart LR
 3. **Resumable 생성** — 요청 간 딜레이 + 429 응답 시 exponential backoff(5s → 15s → 30s → 60s), 진행분을 partial 파일에 저장해 중단 후 이어서 실행, content hash가 같은 chunk는 임베딩 재사용
 4. **Retrieval** — 엣지 함수에서 인덱스를 메모리 캐싱하고 질문 임베딩과 코사인 유사도로 Top-3 선택
 5. **Generation** — 선택된 chunk만 컨텍스트로 전달, 문서 밖 내용은 추측하지 않도록 프롬프트 제약 + 문서 내 지시문 무시(prompt injection 방어)
-6. **Guardrails** — 선택적 데모 비밀번호, 질문/문서 길이 제한, 모델·차원 불일치 검증, 내부 오류는 서버 로그에만 기록
+6. **Guardrails** — 선택적 접근 비밀번호, 질문/문서 길이 제한, 모델·차원 불일치 검증, 내부 오류는 서버 로그에만 기록
 
 > **왜 Vector DB를 쓰지 않았나?** 문서 규모(수십~수백 chunk)에서는 전체 순회도 충분히 빠르고, 별도 DB 운영 비용·배포 복잡도를 피할 수 있습니다. 검색 계층은 `functions/retrieval`, `functions/utils`로 분리되어 있어 규모가 커지면 Cloudflare Vectorize나 pgvector로 교체할 수 있습니다. 답변 provider도 `AnswerProvider` 인터페이스로 추상화되어 있습니다.
 
@@ -129,7 +129,7 @@ AI Guide(`/api/ask`)까지 로컬에서 실행하려면 프로젝트 루트에 `
 
 ```text
 GEMINI_API_KEY=your-gemini-api-key
-RAG_PASSWORD=optional-demo-password
+RAG_PASSWORD=optional-access-password
 ```
 
 ```bash
