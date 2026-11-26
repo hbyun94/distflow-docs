@@ -1,0 +1,398 @@
+{
+  "description": "AI Guide 검색 평가셋. expected 중 하나라도 상위 K개 안에 들면 정답으로 본다. type: semantic(일상 표현 질문), keyword(약어·코드·고유 용어 중심 질문), out_of_scope(문서와 무관한 질문 — 임계값 이상 청크가 없어야 정답).",
+  "questions": [
+    {
+      "id": "q01",
+      "type": "semantic",
+      "question": "주문 가능한 재고 수량은 어떻게 계산해?",
+      "expected": [
+        "inventory/available-stock"
+      ]
+    },
+    {
+      "id": "q02",
+      "type": "semantic",
+      "question": "창고에서 이미 출고 확정한 걸 되돌리려면 어떻게 처리해야 해?",
+      "expected": [
+        "wms/confirmation-cancel"
+      ]
+    },
+    {
+      "id": "q03",
+      "type": "semantic",
+      "question": "시스템 재고랑 실제로 센 재고가 왜 다를까?",
+      "expected": [
+        "inventory/book-stock-vs-actual-stock"
+      ]
+    },
+    {
+      "id": "q04",
+      "type": "semantic",
+      "question": "결품을 막으려면 재고를 얼마나 더 들고 있어야 해?",
+      "expected": [
+        "inventory/safety-stock"
+      ]
+    },
+    {
+      "id": "q05",
+      "type": "semantic",
+      "question": "같은 요청이 두 번 들어와도 한 번만 처리되게 하려면?",
+      "expected": [
+        "integration/idempotency"
+      ]
+    },
+    {
+      "id": "q06",
+      "type": "semantic",
+      "question": "연동이 실패하면 언제 어떻게 다시 보내?",
+      "expected": [
+        "integration/retry"
+      ]
+    },
+    {
+      "id": "q07",
+      "type": "semantic",
+      "question": "주문 10개 중 일부만 배송됐을 때 주문 상태는 어떻게 돼?",
+      "expected": [
+        "delivery-return/partial-delivery"
+      ]
+    },
+    {
+      "id": "q08",
+      "type": "semantic",
+      "question": "고객이 물건을 돌려보내면 환불은 어떤 순서로 처리돼?",
+      "expected": [
+        "delivery-return/refund-process",
+        "delivery-return/return-process"
+      ]
+    },
+    {
+      "id": "q09",
+      "type": "semantic",
+      "question": "교환할 때 회수랑 재발송 중 뭘 먼저 해?",
+      "expected": [
+        "delivery-return/exchange-process"
+      ]
+    },
+    {
+      "id": "q10",
+      "type": "semantic",
+      "question": "한 달 숫자를 확정하고 잠그는 절차는?",
+      "expected": [
+        "settlement-closing/monthly-closing"
+      ]
+    },
+    {
+      "id": "q11",
+      "type": "semantic",
+      "question": "카드사나 결제대행사 입금 내역이랑 우리 주문 금액을 맞춰보는 방법",
+      "expected": [
+        "settlement-closing/payment-reconciliation"
+      ]
+    },
+    {
+      "id": "q12",
+      "type": "semantic",
+      "question": "거래처가 아직 안 준 돈을 기간별로 관리하는 방법",
+      "expected": [
+        "settlement-closing/receivables"
+      ]
+    },
+    {
+      "id": "q13",
+      "type": "semantic",
+      "question": "재고 수량이 바뀔 때마다 이력을 남기는 장부 설계",
+      "expected": [
+        "inventory/stock-ledger"
+      ]
+    },
+    {
+      "id": "q14",
+      "type": "semantic",
+      "question": "두 명이 동시에 마지막 재고를 주문하면 어떻게 막아?",
+      "expected": [
+        "dev-notes/concurrency",
+        "order-sales/order-inventory-reservation",
+        "inventory/available-stock"
+      ]
+    },
+    {
+      "id": "q15",
+      "type": "semantic",
+      "question": "재고는 주문할 때 빼야 해 출고할 때 빼야 해?",
+      "expected": [
+        "dev-notes/inventory-deduction-timing"
+      ]
+    },
+    {
+      "id": "q16",
+      "type": "semantic",
+      "question": "창고 안에서 물건 위치 코드는 어떤 규칙으로 정해?",
+      "expected": [
+        "wms/location",
+        "master-data/warehouse-location"
+      ]
+    },
+    {
+      "id": "q17",
+      "type": "semantic",
+      "question": "창고 직원이 들고 다니는 단말기가 인터넷이 끊겨도 작업하게 하려면?",
+      "expected": [
+        "pda/offline-first",
+        "pda/sync-queue"
+      ]
+    },
+    {
+      "id": "q18",
+      "type": "semantic",
+      "question": "같은 바코드를 실수로 두 번 찍었을 때 처리",
+      "expected": [
+        "pda/duplicate-scan"
+      ]
+    },
+    {
+      "id": "q19",
+      "type": "semantic",
+      "question": "주문을 일부 상품만 취소하면 쿠폰이랑 배송비는 어떻게 다시 계산해?",
+      "expected": [
+        "order-sales/partial-cancel"
+      ]
+    },
+    {
+      "id": "q20",
+      "type": "semantic",
+      "question": "거래처별로 외상 한도를 넘지 않게 막는 방법",
+      "expected": [
+        "erp/credit-limit"
+      ]
+    },
+    {
+      "id": "q21",
+      "type": "semantic",
+      "question": "자체 어드민이랑 ERP는 뭐가 달라?",
+      "expected": [
+        "system-boundaries",
+        "erp/overview"
+      ]
+    },
+    {
+      "id": "q22",
+      "type": "semantic",
+      "question": "언제 다시 발주를 넣고 몇 개를 주문해야 하는지 계산",
+      "expected": [
+        "ordering/reorder-quantity"
+      ]
+    },
+    {
+      "id": "q23",
+      "type": "semantic",
+      "question": "매장 계산대 판매 데이터를 본사 시스템으로 넘기는 방식",
+      "expected": [
+        "integration/pos-erp",
+        "order-sales/pos"
+      ]
+    },
+    {
+      "id": "q24",
+      "type": "semantic",
+      "question": "여러 쇼핑몰에서 들어온 주문을 한곳으로 모으는 시스템",
+      "expected": [
+        "order-sales/oms",
+        "integration/external-mall"
+      ]
+    },
+    {
+      "id": "q25",
+      "type": "keyword",
+      "question": "ASN이 뭐야?",
+      "expected": [
+        "ordering/ordering-to-inbound",
+        "wms/inbound",
+        "integration/edi",
+        "scm/overview"
+      ]
+    },
+    {
+      "id": "q26",
+      "type": "keyword",
+      "question": "MOQ랑 발주 배수 반올림 규칙",
+      "expected": [
+        "ordering/minimum-order-unit",
+        "ordering/reorder-quantity"
+      ]
+    },
+    {
+      "id": "q27",
+      "type": "keyword",
+      "question": "ROP 계산식",
+      "expected": [
+        "ordering/reorder-quantity",
+        "inventory/safety-stock"
+      ]
+    },
+    {
+      "id": "q28",
+      "type": "keyword",
+      "question": "GS1-128 AI 17 유통기한 파싱",
+      "expected": [
+        "pda/barcode-scan",
+        "master-data/barcode"
+      ]
+    },
+    {
+      "id": "q29",
+      "type": "keyword",
+      "question": "GTIN 체크디지트 계산",
+      "expected": [
+        "master-data/barcode",
+        "pda/barcode-scan"
+      ]
+    },
+    {
+      "id": "q30",
+      "type": "keyword",
+      "question": "interface_messages RETRY_WAITING 상태",
+      "expected": [
+        "integration/interface-table",
+        "integration/retry"
+      ]
+    },
+    {
+      "id": "q31",
+      "type": "keyword",
+      "question": "PARTIALLY_SHIPPED 상태는 언제 돼?",
+      "expected": [
+        "delivery-return/partial-delivery",
+        "order-sales/order-status"
+      ]
+    },
+    {
+      "id": "q32",
+      "type": "keyword",
+      "question": "INBOUND_CANCEL 수불은 언제 생겨?",
+      "expected": [
+        "wms/confirmation-cancel",
+        "inventory/stock-ledger",
+        "wms/inbound"
+      ]
+    },
+    {
+      "id": "q33",
+      "type": "keyword",
+      "question": "망취소 처리",
+      "expected": [
+        "integration/payment-gateway"
+      ]
+    },
+    {
+      "id": "q34",
+      "type": "keyword",
+      "question": "EDI ORDERS DESADV INVOIC 문서 유형",
+      "expected": [
+        "integration/edi"
+      ]
+    },
+    {
+      "id": "q35",
+      "type": "keyword",
+      "question": "미수금 에이징 표",
+      "expected": [
+        "settlement-closing/receivables"
+      ]
+    },
+    {
+      "id": "q36",
+      "type": "keyword",
+      "question": "SKIP LOCKED로 배치 중복 처리 막기",
+      "expected": [
+        "integration/interface-table",
+        "dev-notes/batch",
+        "dev-notes/concurrency"
+      ]
+    },
+    {
+      "id": "q37",
+      "type": "keyword",
+      "question": "SELECT FOR UPDATE랑 조건부 UPDATE 차이",
+      "expected": [
+        "dev-notes/concurrency",
+        "inventory/available-stock",
+        "order-sales/order-inventory-reservation"
+      ]
+    },
+    {
+      "id": "q38",
+      "type": "keyword",
+      "question": "역발행 세금계산서",
+      "expected": [
+        "settlement-closing/tax-invoice"
+      ]
+    },
+    {
+      "id": "q39",
+      "type": "keyword",
+      "question": "TMS 역할",
+      "expected": [
+        "delivery-return/tms"
+      ]
+    },
+    {
+      "id": "q40",
+      "type": "keyword",
+      "question": "ITF-14 박스 바코드",
+      "expected": [
+        "master-data/barcode",
+        "pda/barcode-scan",
+        "master-data/product-master"
+      ]
+    },
+    {
+      "id": "q41",
+      "type": "out_of_scope",
+      "question": "파스타 맛있게 만드는 법",
+      "expected": []
+    },
+    {
+      "id": "q42",
+      "type": "out_of_scope",
+      "question": "오늘 서울 날씨 어때?",
+      "expected": []
+    },
+    {
+      "id": "q43",
+      "type": "out_of_scope",
+      "question": "리액트 useEffect 의존성 배열은 언제 써?",
+      "expected": []
+    },
+    {
+      "id": "q44",
+      "type": "out_of_scope",
+      "question": "연차 휴가는 며칠이야?",
+      "expected": []
+    },
+    {
+      "id": "q45",
+      "type": "out_of_scope",
+      "question": "주식 투자 종목 추천해줘",
+      "expected": []
+    },
+    {
+      "id": "q46",
+      "type": "out_of_scope",
+      "question": "영어 회화 공부 방법",
+      "expected": []
+    },
+    {
+      "id": "q47",
+      "type": "out_of_scope",
+      "question": "강아지 산책은 하루에 몇 번?",
+      "expected": []
+    },
+    {
+      "id": "q48",
+      "type": "out_of_scope",
+      "question": "노트북 배터리 오래 쓰는 법",
+      "expected": []
+    }
+  ]
+}

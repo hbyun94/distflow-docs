@@ -40,6 +40,7 @@ DistFlow는 이 흐름을 화면 단위가 아니라 **데이터와 상태가 �
 | 🧱 **DB·API까지 내려가는 설명** | 상태 전이도, SQL DDL, API 요청/응답, 검산한 수치 예시, 장애 케이스, 개발 체크리스트 |
 | 🔗 **문서 간 일관된 데이터 모델** | 테이블·컬럼·상태값을 전 문서에서 통일 (`stock_ledger`, `stock_reservations`, `interface_messages`, `po_line_id` 등) |
 | 🤖 **RAG AI Guide** | 질문 임베딩 → 코사인 유사도 Top-K 검색 → Gemini가 문서 근거로만 답변하고 출처 표시 |
+| 📏 **검색 품질 평가** | 48문항 평가셋으로 Recall@1·Recall@3·MRR 측정. Embedding Recall@3 97.5%, 키워드 검색 67.5%, 무관한 질문 거르기 0/8 → [결과와 분석](https://distflow.dev/docs/dev-notes/rag-ai-guide) |
 | 🧊 **Vector DB 없는 RAG** | 문서 chunk 임베딩을 정적 `vector-index.json`으로 빌드해 엣지 함수에서 직접 검색 (인프라 비용 0) |
 | 🛡️ **서버 측 키 관리** | API Key는 Cloudflare Pages Functions 환경변수에서만 사용, 프론트 번들에 노출 없음 |
 | 🔁 **다단계 Fallback** | 벡터 검색 실패 시 클라이언트 키워드 검색 결과로 답변, 키 미설정 시 mock provider |
@@ -75,6 +76,17 @@ flowchart LR
 4. **Retrieval** — 엣지 함수에서 인덱스를 메모리 캐싱하고 질문 임베딩과 코사인 유사도로 Top-3 선택
 5. **Generation** — 선택된 chunk만 컨텍스트로 전달, 문서 밖 내용은 추측하지 않도록 프롬프트 제약 + 문서 내 지시문 무시(prompt injection 방어)
 6. **Guardrails** — 선택적 접근 비밀번호, 질문/문서 길이 제한, 모델·차원 불일치 검증, 내부 오류는 서버 로그에만 기록
+7. **Evaluation** — `eval/rag-eval-set.json`(semantic 24 · keyword 16 · out_of_scope 8)을 `/api/ask`와 같은 검색 함수로 채점
+
+### 검색 품질 (2026-11-26, 218 chunks)
+
+| 검색 방식 | 전체 Recall@3 | semantic | keyword | MRR@10 |
+| --- | ---: | ---: | ---: | ---: |
+| Embedding (AI 답변) | 97.5% | 100.0% | 93.8% | 0.981 |
+| Keyword (관련 문서 찾기) | 67.5% | 45.8% | 100.0% | 0.609 |
+
+- 두 방식이 서로 다른 질문 유형에 강해서, 하이브리드 검색으로 합칠 근거가 됩니다.
+- 현재 유사도 임계값 0.35로는 무관한 질문을 하나도 걸러내지 못합니다(0/8). 무관한 질문 0.51~0.61점, 관련 질문 최저 0.67점이라 임계값 조정을 검토 중입니다.
 
 > **왜 Vector DB를 쓰지 않았나?** 현재 인덱스는 218개 chunk 규모라 전체 순회도 충분히 빠르고(근사 검색이 아닌 전수 비교라 결과도 정확), 별도 DB 운영 비용·배포 복잡도를 피할 수 있습니다. 검색 계층은 `functions/retrieval`, `functions/utils`로 분리되어 있어 규모가 커지면 Cloudflare Vectorize나 pgvector로 교체할 수 있습니다. 답변 provider도 `AnswerProvider` 인터페이스로 추상화되어 있습니다.
 
@@ -120,7 +132,8 @@ distflow-docs/
 │   ├── retrieval/            # 벡터 인덱스 로딩·캐싱
 │   └── utils/vectorSearch.ts # 코사인 유사도 Top-K
 ├── shared/                   # 빌드 스크립트·Functions 공용 임베딩 클라이언트
-├── scripts/                  # 검색/벡터 인덱스 생성 스크립트
+├── scripts/                  # 검색/벡터 인덱스 생성, 검색 품질 평가 스크립트
+├── eval/                     # RAG 평가셋, 평가 결과(results/latest.json)
 └── static/                   # search-index.json, vector-index.json, _redirects
 ```
 
@@ -140,6 +153,7 @@ RAG_PASSWORD=optional-access-password
 
 ```bash
 npm run generate:vector-index   # 문서 변경 시에만 수동 실행
+npm run eval:retrieval          # 검색 품질 평가 (GEMINI_API_KEY 필요)
 npm run build
 npx wrangler pages dev build
 ```
