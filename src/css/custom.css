@@ -26,9 +26,15 @@
   --dist-warning-border: #d18a24;
   --dist-example-bg: #f7f5ff;
   --dist-example-border: #7d6ad8;
+  --dist-hover-bg: rgba(31, 111, 120, 0.09);
+  --dist-active-bg: rgba(31, 111, 120, 0.15);
+  --dist-pressed-bg: rgba(31, 111, 120, 0.24);
 }
 
 html[data-theme='dark'] {
+  --dist-hover-bg: rgba(95, 196, 206, 0.12);
+  --dist-active-bg: rgba(95, 196, 206, 0.18);
+  --dist-pressed-bg: rgba(95, 196, 206, 0.28);
   --ifm-color-primary: #5fc4ce;
   --ifm-color-primary-dark: #45bac6;
   --ifm-color-primary-darker: #38b5c1;
@@ -85,14 +91,47 @@ a {
   font-weight: 650;
 }
 
+/* ── 상단 메뉴: 기본 / 호버 / 누름 / 현재 위치 / 키보드 포커스 ── */
 .navbar__link {
+  position: relative;
   border-radius: 8px;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.08s ease;
 }
 
-.navbar__link:hover,
-.navbar__link--active {
-  background: var(--dist-surface-soft);
+.navbar__link:hover {
+  background: var(--dist-hover-bg);
   color: var(--ifm-color-primary);
+}
+
+.navbar__link:active {
+  background: var(--dist-pressed-bg);
+  transform: scale(0.97);
+}
+
+.navbar__link--active {
+  background: var(--dist-active-bg);
+  color: var(--ifm-color-primary);
+  font-weight: 800;
+}
+
+/* 현재 대분류 아래 강조 바 */
+.navbar__items:not(.navbar__items--right) .navbar__link--active::after {
+  content: '';
+  position: absolute;
+  left: 0.6rem;
+  right: 0.6rem;
+  bottom: -0.55rem;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--ifm-color-primary);
+}
+
+.navbar__link:focus-visible,
+.menu__link:focus-visible,
+.menu__caret:focus-visible,
+.table-of-contents__link:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
 }
 
 .main-wrapper {
@@ -342,28 +381,78 @@ html[data-theme='dark'] .theme-doc-sidebar-container {
   background: rgba(17, 23, 28, 0.72);
 }
 
+/* ── 사이드바: 기본 / 호버 / 누름 / 현재 문서 ── */
 .menu__link {
+  position: relative;
   border-radius: 8px;
   line-height: 1.45;
+  transition: background-color 0.15s ease, color 0.15s ease, padding-left 0.15s ease;
 }
 
 .menu__link:hover {
-  background: var(--dist-surface-soft);
+  background: var(--dist-hover-bg);
+  color: var(--ifm-color-primary);
+  padding-left: calc(var(--ifm-menu-link-padding-horizontal) + 4px);
 }
 
-.menu__link--active {
-  background: rgba(31, 111, 120, 0.12);
+.menu__link:active {
+  background: var(--dist-pressed-bg);
+}
+
+/* 현재 보고 있는 문서: 진한 배경 + 왼쪽 강조 바 */
+.menu__link--active:not(.menu__link--sublist) {
+  background: var(--dist-active-bg);
   color: var(--ifm-color-primary-dark);
   font-weight: 760;
 }
 
-html[data-theme='dark'] .menu__link--active {
-  background: rgba(95, 196, 206, 0.13);
+.menu__link--active:not(.menu__link--sublist)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.35rem;
+  bottom: 0.35rem;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--ifm-color-primary);
+}
+
+html[data-theme='dark'] .menu__link--active:not(.menu__link--sublist) {
   color: var(--ifm-color-primary-light);
+}
+
+/* 중분류 제목: 현재 문서가 속한 그룹은 색만 강조 */
+.menu__link--sublist {
+  font-weight: 760;
+}
+
+.menu__link--sublist.menu__link--active {
+  background: transparent;
+  color: var(--ifm-color-primary);
 }
 
 .menu__list-item-collapsible {
   border-radius: 8px;
+  transition: background-color 0.15s ease;
+}
+
+.menu__list-item-collapsible:hover {
+  background: var(--dist-hover-bg);
+}
+
+.menu__list-item-collapsible:hover .menu__link--sublist {
+  background: transparent;
+  padding-left: var(--ifm-menu-link-padding-horizontal);
+}
+
+/* ── 오른쪽 목차 ── */
+.table-of-contents__link {
+  transition: color 0.15s ease;
+}
+
+.table-of-contents__link:hover {
+  color: var(--ifm-color-primary);
+  text-decoration: underline;
 }
 
 .table-of-contents {
@@ -441,5 +530,18 @@ html[data-theme='dark'] .menu__link--active {
   .warning-box,
   .example-box {
     padding: 0.9rem 0.95rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navbar__link,
+  .menu__link,
+  .menu__list-item-collapsible,
+  .table-of-contents__link {
+    transition: none;
+  }
+
+  .navbar__link:active {
+    transform: none;
   }
 }
