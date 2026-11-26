@@ -102,7 +102,7 @@ stateDiagram-v2
 create table stock_adjustments (
   id                 bigint primary key,
   adjustment_no      varchar(30) not null unique,      -- ADJ-202611-00012
-  warehouse_id       varchar(50) not null,
+  warehouse_id       bigint      not null,
   reason_code        varchar(20) not null,             -- CNT_DIFF, DAMAGE ...
   reason_detail      varchar(500),
   source_type        varchar(40),                      -- STOCK_TAKING, CLAIM 등
@@ -119,8 +119,8 @@ create table stock_adjustments (
 create table stock_adjustment_lines (
   id                 bigint primary key,
   adjustment_id      bigint not null references stock_adjustments(id),
-  product_id            varchar(50) not null,
-  location_id        varchar(50) not null,
+  product_id            bigint      not null,
+  location_id        bigint      not null,
   lot_no             varchar(50) not null default '-',
   stock_status       varchar(20) not null,
   book_qty           numeric(18, 3) not null,          -- 요청 시점 장부 수량 (참고용)

@@ -103,7 +103,7 @@ CREATE TABLE inbound_inspections (
   expiry_date           DATE         NULL,
   qty                   DECIMAL(18,3) NOT NULL,      -- 기준단위 환산 후
   qty_source            VARCHAR(20)  NOT NULL,       -- SCAN_COUNT, BOX_UNIT, KEYED
-  quality_status        VARCHAR(20)  NOT NULL,       -- GOOD, DEFECTIVE
+  quality_status        VARCHAR(20)  NOT NULL,       -- GOOD, DAMAGED
   defect_reason         VARCHAR(30)  NULL,           -- DAMAGED, EXPIRED, WRONG_ITEM
   worker_id             BIGINT       NOT NULL,
   device_id             VARCHAR(20)  NOT NULL,

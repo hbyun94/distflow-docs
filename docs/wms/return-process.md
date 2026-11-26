@@ -55,8 +55,8 @@ flowchart TD
 | --- | --- | --- | --- | --- |
 | A | 미개봉 또는 개봉했으나 새 상품과 동일 | `AVAILABLE` | 원래 피킹 셀 또는 반품 재입고 셀 | 정상 재판매 |
 | B | 외박스 훼손, 구성품 정상 | `HOLD` | 재포장 대기 | 재포장 후 A로 상태 변경, 또는 할인 판매 |
-| C | 기능 불량, 초기 불량 | `DEFECTIVE` | 불량 존 | 공급사 반송(매입 반품) 또는 수리 |
-| D | 오염, 파손, 사용 흔적, 유통기한 경과 | `DEFECTIVE` | 폐기 대기 | 폐기(`DISPOSAL`) |
+| C | 기능 불량, 초기 불량 | `DAMAGED` | 불량 존 | 공급사 반송(매입 반품) 또는 수리 |
+| D | 오염, 파손, 사용 흔적, 유통기한 경과 | `DAMAGED` | 폐기 대기 | 폐기(`DISPOSAL`) |
 
 식품·화장품처럼 위생 관리 상품은 개봉 시 무조건 D등급으로 보내는 상품군 규칙을 둡니다. 판정 기준은 상품 카테고리별로 `return_grade_rules`에 두고, 작업자가 임의 등급을 고르지 않도록 체크 항목 응답으로 등급을 산출합니다.
 
@@ -70,7 +70,7 @@ flowchart TD
 stock_ledger
   RETURN_INBOUND  +2  AVAILABLE   (A-04-1-07)
   RETURN_INBOUND  +1  HOLD        (RT-REPACK)
-  RETURN_INBOUND  +1  DEFECTIVE   (DF-01-1-01)
+  RETURN_INBOUND  +1  DAMAGED   (DF-01-1-01)
 
 환불 판단 (OMS/ERP)
   A·B 3EA 전액 환불, C 1EA 초기 불량 → 전액 환불 + 공급사 청구
@@ -107,7 +107,7 @@ CREATE TABLE return_inspections (
   inspected_qty      DECIMAL(18,3) NOT NULL,
   grade              CHAR(1)     NOT NULL,     -- A, B, C, D
   disposition        VARCHAR(20) NOT NULL,     -- RESTOCK, REPACK, RTV, DISPOSE
-  stock_status       VARCHAR(20) NOT NULL,     -- AVAILABLE, HOLD, DEFECTIVE
+  stock_status       VARCHAR(20) NOT NULL,     -- AVAILABLE, HOLD, DAMAGED
   location_id        BIGINT      NOT NULL,
   defect_reason_code VARCHAR(30) NULL,
   photo_urls         TEXT        NULL,

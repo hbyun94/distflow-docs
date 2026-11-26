@@ -116,8 +116,8 @@ having sum(abs(counted_qty - baseline_qty)) > 0
 create table stock_count_lines (
   id              bigint primary key,
   count_id        bigint not null,                -- 실사 문서
-  product_id         varchar(50) not null,
-  location_id     varchar(50) not null,
+  product_id         bigint      not null,
+  location_id     bigint      not null,
   lot_no          varchar(50) not null default '-',
   baseline_qty    numeric(18, 3) not null,        -- 기준 시점 장부 수량
   baseline_at     timestamp not null,

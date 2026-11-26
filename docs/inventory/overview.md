@@ -102,9 +102,9 @@ flowchart LR
 -- 현재고: 차원별 1행. 수불부 합계와 항상 일치해야 하는 결과 테이블
 create table stock_snapshots (
   id            bigint primary key,
-  product_id       varchar(50) not null,
-  warehouse_id  varchar(50) not null,
-  location_id   varchar(50) not null,
+  product_id       bigint      not null,
+  warehouse_id  bigint      not null,
+  location_id   bigint      not null,
   lot_no        varchar(50) not null default '-',   -- 로트 미관리 품목은 '-'
   expiry_date   date,
   stock_status  varchar(20) not null,               -- AVAILABLE, HOLD, DAMAGED, IN_TRANSIT

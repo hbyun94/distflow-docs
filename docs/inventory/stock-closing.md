@@ -74,20 +74,15 @@ stateDiagram-v2
 ## 마감 스냅샷 설계
 
 ```sql
-create table stock_closing_periods (
-  closing_period   char(7) primary key,          -- '2026-10'
-  period_status    varchar(20) not null,         -- OPEN, CLOSING, CLOSED, REOPENED
-  closed_by        varchar(50),
-  closed_at        timestamp,
-  reopen_reason    varchar(500),
-  version          bigint not null default 0
-);
+-- 마감 기간 상태는 정산·마감과 같은 공통 테이블 closing_periods를 사용합니다.
+--   closing_type = 'MONTH', domain = 'STOCK', period_key = '2026-10'
+-- (DDL은 docs/settlement-closing/daily-closing.md)
 
 create table stock_closing_balances (
   id               bigint primary key,
-  closing_period   char(7) not null references stock_closing_periods(closing_period),
-  product_id          varchar(50) not null,
-  warehouse_id     varchar(50) not null,
+  closing_period   char(7) not null,             -- closing_periods.period_key
+  product_id          bigint      not null,
+  warehouse_id     bigint      not null,
   stock_status     varchar(20) not null,         -- AVAILABLE, HOLD, DAMAGED, IN_TRANSIT
   beginning_qty    numeric(18, 3) not null,
   inbound_qty      numeric(18, 3) not null,      -- 입고·반품입고·이동입고 합
@@ -114,9 +109,11 @@ create table stock_closing_balances (
 
 ```sql
 -- 수불 기록 트랜잭션 안에서
-select period_status
-  from stock_closing_periods
- where closing_period = to_char(:posting_date, 'YYYY-MM')
+select status
+  from closing_periods
+ where closing_type = 'MONTH'
+   and domain = 'STOCK'
+   and period_key = to_char(:posting_date, 'YYYY-MM')
    for share;
 -- CLOSING, CLOSED 이면 PERIOD_CLOSED 에러
 ```

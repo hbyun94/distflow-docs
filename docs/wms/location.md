@@ -54,7 +54,7 @@ A - 03 - 2 - 05
 | `INBOUND_DOCK` | 입고 검수대 | 불가 | 검수 완료 후 적치 대기 |
 | `OUTBOUND_STAGE` | 출고 대기장 | 불가 | 패킹 완료 후 상차 대기 |
 | `HOLD` | 보류 (품질 확인, 과입고) | 불가 | `stock_status = HOLD` |
-| `DEFECTIVE` | 불량·반송 대기 | 불가 | 공급사 반품, 폐기 대상 |
+| `DAMAGED` | 불량·반송 대기 | 불가 | 공급사 반품, 폐기 대상 |
 | `RETURN` | 반품 검수장 | 불가 | [반품 프로세스](./return-process.md) |
 | `TRANSIT` | 창고 간 이동중 (가상) | 불가 | 실물 없음, [재고 이동](./inventory-move.md) |
 

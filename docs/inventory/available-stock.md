@@ -109,8 +109,8 @@ select id, on_hand_qty - reserved_qty - picking_qty as free_qty
 create table stock_reservations (
   id              bigint primary key,
   order_line_id   bigint not null,
-  product_id         varchar(50) not null,
-  warehouse_id    varchar(50) not null,
+  product_id         bigint      not null,
+  warehouse_id    bigint      not null,
   reserved_qty    numeric(18, 3) not null,
   released_qty    numeric(18, 3) not null default 0,  -- 취소/만료로 해제된 수량
   consumed_qty    numeric(18, 3) not null default 0,  -- 출고확정으로 소진된 수량

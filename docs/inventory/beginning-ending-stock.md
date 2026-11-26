@@ -46,7 +46,7 @@ ITEM-A, WH-01, 2026년 11월 수불 예시입니다.
 | `OUTBOUND_CONFIRM` | -20 | 주문 출고 |
 | `RETURN_INBOUND` | 3 | 정상 반품 복구 |
 | `ADJUST_DECREASE` | -2 | 실사 차이 |
-| `MOVE_OUT` | -10 | WH-02로 창고 이동 |
+| `TRANSFER_OUT` | -10 | WH-02로 창고 이동 |
 | `OUTBOUND_CANCEL` | 1 | 출고확정 취소 역수불 |
 | 기말재고 | 102 | |
 
@@ -122,8 +122,8 @@ select coalesce(e.product_id, a.product_id) as product_id,
 ```sql
 create table stock_daily_summaries (
   summary_date   date not null,
-  product_id        varchar(50) not null,
-  warehouse_id   varchar(50) not null,
+  product_id        bigint      not null,
+  warehouse_id   bigint      not null,
   movement_type  varchar(40) not null,
   quantity       numeric(18, 3) not null,   -- 해당 일·유형의 수불 합계
   ledger_count   int not null,

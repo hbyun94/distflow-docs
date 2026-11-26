@@ -115,7 +115,7 @@ API는 테이블을 직접 드러내기보다 업무 행위를 기준으로 만�
 | `order_lines` | `id`, `order_id`, `product_id`, `ordered_qty`, `canceled_qty` | 주문 상품 라인 |
 | `outbound_orders` | `id`, `order_id`, `outbound_status`, `warehouse_id` | 출고 업무 헤더 |
 | `outbound_order_lines` | `id`, `outbound_order_id`, `product_id`, `requested_qty`, `confirmed_qty` | 출고 상품 라인 |
-| `stock_snapshots` | `product_id`, `warehouse_id`, `location_id`, `stock_qty` | 현재고 스냅샷 |
+| `stock_snapshots` | `product_id`, `warehouse_id`, `location_id`, `on_hand_qty` | 현재고 스냅샷 |
 | `stock_ledger` | `id`, `product_id`, `movement_type`, `qty`, `source_type`, `source_id` | 재고 증감 이력 |
 | `deliveries` | `id`, `outbound_order_id`, `invoice_no`, `delivery_status` | 배송 정보 |
 | `returns` | `id`, `order_id`, `return_status`, `reason_code` | 반품 헤더 |

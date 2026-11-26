@@ -80,7 +80,7 @@ WMS 재고는 수량 하나로 표현되지 않습니다. 같은 상품이라도
 재고상태
   AVAILABLE   정상 (출고 할당 가능)
   HOLD        보류 (검수 대기, 품질 확인, 실사 동결)
-  DEFECTIVE   불량 (판매 불가, 반송·폐기 대상)
+  DAMAGED   불량 (판매 불가, 반송·폐기 대상)
   IN_TRANSIT  이동중 (창고 간 이동, 출발 창고 출고 후 도착 전)
 ```
 
@@ -96,7 +96,7 @@ CREATE TABLE location_stocks (
   location_id    BIGINT       NOT NULL,
   product_id     BIGINT       NOT NULL,
   lot_no         VARCHAR(40)  NOT NULL DEFAULT '-',  -- 로트 미관리 상품은 '-'
-  stock_status   VARCHAR(20)  NOT NULL,              -- AVAILABLE, HOLD, DEFECTIVE
+  stock_status   VARCHAR(20)  NOT NULL,              -- AVAILABLE, HOLD, DAMAGED
   qty            DECIMAL(18,3) NOT NULL DEFAULT 0,   -- 현재고 (기준단위 EA)
   allocated_qty  DECIMAL(18,3) NOT NULL DEFAULT 0,   -- 출고 할당 수량
   version        INT          NOT NULL DEFAULT 0,    -- 낙관적 락

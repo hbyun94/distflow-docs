@@ -115,8 +115,8 @@ flowchart TD
 ```sql
 create table item_safety_stock_policies (
   id                    bigint primary key,
-  product_id               varchar(50) not null,
-  warehouse_id          varchar(50) not null,
+  product_id               bigint      not null,
+  warehouse_id          bigint      not null,
   service_level         numeric(5, 4) not null,      -- 0.9500
   avg_daily_demand      numeric(18, 3),              -- d
   demand_std_dev        numeric(18, 3),              -- σd
