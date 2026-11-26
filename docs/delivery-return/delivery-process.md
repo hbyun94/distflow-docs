@@ -6,7 +6,7 @@ sidebar_label: 배송 프로세스
 
 # 배송 프로세스
 
-배송 프로세스는 WMS 출고확정 또는 패킹 완료 이후 상품을 고객에게 전달하는 흐름입니다. 배송은 TMS와 택배사 상태를 중심으로 움직이며, 출고와 배송을 분리해서 봐야 합니다.
+배송 프로세스는 WMS 출고확정 또는 패킹 완료 이후 상품을 고객에게 전달하는 흐름입니다. 배송은 TMS와 택배사 상태를 중심으로 움직이며, 출고와 배송을 분리해서 봐야 합니다. 배송 건(`shipments`)은 박스 단위로 만들어지고, 송장 한 장이 배송 건 하나에 대응합니다.
 
 <div className="tip-box">
   <strong>실무 팁</strong>
@@ -17,28 +17,62 @@ sidebar_label: 배송 프로세스
 
 ```mermaid
 flowchart LR
-  A[WMS 패킹 완료] --> B[TMS 배송 지시]
-  B --> C[송장 생성]
-  C --> D[송장 출력]
-  D --> E[택배사 집화]
-  E --> F[배송중]
-  F --> G[배송완료]
-  G --> H[정산 후보]
+  A["WMS 패킹 완료"] --> B["TMS 배송 건 생성"]
+  B --> C["송장 발행"]
+  C --> D["라벨 출력·부착"]
+  D --> E["WMS 출고확정"]
+  E --> F["택배사 집화"]
+  F --> G["배송중"]
+  G --> H["배송완료"]
+  G --> I["배송실패"]
+  H --> J["구매확정·정산 후보"]
 ```
 
-## 배송 상태 전이
+송장 발행 시점은 두 방식이 있습니다.
+
+| 방식 | 순서 | 장점 | 주의점 |
+| --- | --- | --- | --- |
+| 송장 선발행 | 패킹 → 송장 발행 → 출고확정 | 패킹대에서 라벨을 바로 부착 | 출고 취소 시 송장 취소가 필수 |
+| 송장 후발행 | 출고확정 → 송장 발행 → 출력 | 확정된 건만 송장 생성 | 확정 후 라벨 부착 작업이 따로 필요 |
+
+택배 물량이 많은 센터는 대부분 선발행을 씁니다. 이때 송장이 있어도 출고확정 전에는 배송이 시작된 것으로 보지 않습니다. 택배사 집화 이벤트가 출고확정보다 먼저 들어오면 이력은 저장하되, 운영자 확인 대상으로 분류합니다(확정 누락 가능성).
+
+## 배송 상태 설계
 
 ```mermaid
 stateDiagram-v2
   [*] --> READY
-  READY --> WAYBILL_CREATED
-  WAYBILL_CREATED --> PRINTED
-  PRINTED --> PICKED_UP
-  PICKED_UP --> IN_TRANSIT
-  IN_TRANSIT --> DELIVERED
-  IN_TRANSIT --> DELIVERY_FAILED
-  DELIVERY_FAILED --> RETURNING
+  READY --> WAYBILL_CREATED: 송장 발행
+  WAYBILL_CREATED --> PICKED_UP: 택배사 집화
+  WAYBILL_CREATED --> CANCELED: 집화 전 송장 취소
+  PICKED_UP --> IN_TRANSIT: 간선 이동
+  IN_TRANSIT --> OUT_FOR_DELIVERY: 배송 출발
+  OUT_FOR_DELIVERY --> DELIVERED: 배달 완료
+  OUT_FOR_DELIVERY --> DELIVERY_FAILED: 미배달
+  DELIVERY_FAILED --> OUT_FOR_DELIVERY: 재배송
+  DELIVERY_FAILED --> RETURNING: 반송 개시
+  RETURNING --> RETURNED: 출고지 도착
+  DELIVERED --> [*]
+  RETURNED --> [*]
+  CANCELED --> [*]
 ```
+
+| 상태 | 의미 | 순서값 | 진입 주체 | 주문에 주는 영향 |
+| --- | --- | --- | --- | --- |
+| `READY` | 배송 건 생성, 송장 없음 | 0 | TMS | 없음 |
+| `WAYBILL_CREATED` | 송장 발행 완료 | 10 | TMS | 고객에게 송장번호 노출(확정 후) |
+| `PICKED_UP` | 기사 집화 스캔 | 30 | 택배사 | 주문 `SHIPPING` |
+| `IN_TRANSIT` | 터미널 간 이동 | 40 | 택배사 | 변화 없음 |
+| `OUT_FOR_DELIVERY` | 배송 출발 | 50 | 택배사 | 고객 알림 |
+| `DELIVERY_FAILED` | 수취인 부재, 주소 오류 | 60 | 택배사 | CS 대상 |
+| `RETURNING` | 반송 진행 | 70 | 택배사 | 반송 처리 대기 |
+| `RETURNED` | 출고지 반송 도착 | 80 | WMS 스캔 | 재발송 또는 취소 환불 |
+| `DELIVERED` | 배달 완료 | 90 | 택배사 | 주문 `DELIVERED`(전 배송 건 완료 시) |
+| `CANCELED` | 집화 전 송장 취소 | 95 | TMS | 출고 취소와 연결 |
+
+순서값은 [택배사 연동](../integration/courier.md)의 상태 매핑 순서값과 맞춰 이벤트 순서 역전 판정에 씁니다. `DELIVERY_FAILED` → `OUT_FOR_DELIVERY`처럼 순서값이 낮아지는 정상 흐름은 허용 전이 목록에 명시합니다.
+
+배송 상태 변경은 주문 상태를 직접 덮어쓰지 않습니다. TMS가 배송 상태 변경 이벤트를 발행하고, OMS가 해당 주문에 속한 모든 배송 건을 집계해 주문 상태를 결정합니다. 배송 건이 여러 개인 경우의 집계 규칙은 [부분 배송](./partial-delivery.md)을 참고합니다.
 
 ## 합배송, 분리배송, 부분배송
 
@@ -47,6 +81,8 @@ stateDiagram-v2
 | 합배송 | 여러 주문을 한 송장으로 배송 | shipment와 order 다대다 |
 | 분리배송 | 한 주문을 여러 송장으로 배송 | order 1건에 shipment 여러 건 |
 | 부분배송 | 주문 일부만 먼저 배송 | 라인별 배송 수량 필요 |
+
+세 경우를 모두 표현하려면 배송 건과 주문을 헤더끼리 연결하지 않고 `shipment_lines(shipment_id, order_line_id, qty)`로 수량 단위로 연결합니다. 합포장 조건과 송장 분할 기준은 [송장](./invoice-waybill.md)에서 다룹니다.
 
 ## WMS와 TMS 역할 차이
 
@@ -57,9 +93,59 @@ stateDiagram-v2
 | 핵심 데이터 | 피킹, 검수, 패킹 | 송장, 택배사, 배송상태 |
 | 주요 연동 | ERP, PDA | 택배사, OMS |
 
+## 배송실패와 반송 처리
+
+배송실패는 끝 상태가 아닙니다. 택배사는 보통 1~2회 재배송을 시도한 뒤 반송합니다.
+
+| 실패 사유 | 처리 |
+| --- | --- |
+| 수취인 부재 | 택배사 재배송 대기, 고객에게 재배송 일정 안내 |
+| 주소 불명 | CS가 고객 주소 확인 후 택배사에 주소 정정 요청 |
+| 수취 거부 | 반송 진행, 도착 후 반품과 동일하게 검수 후 환불 |
+| 파손 | 택배사 사고 접수, 재발송 출고 생성 |
+
+반송 상품이 창고에 도착하면 WMS가 반품 입고로 받습니다. 고객 반품과 달리 고객이 상품을 사용하지 않았으므로 검수 등급은 대부분 정상이지만, 재발송인지 취소 환불인지는 OMS가 고객 의사를 확인해 결정합니다.
+
 ## 배송과 정산 연결
 
 일부 서비스는 출고확정을 매출 기준으로 삼고, 일부 서비스는 배송완료를 매출 확정 기준으로 삼습니다. 정책에 따라 정산 기준일이 달라지므로 배송완료 이벤트를 이력으로 남겨야 합니다.
+
+```text
+출고확정       2026-06-29 18:10   (6월)
+택배사 집화     2026-06-29 21:40
+배송완료       2026-07-01 14:22   (7월)
+자동 구매확정   배송완료 + 7일 = 2026-07-08
+
+매출 기준 = 출고확정  → 6월 매출
+매출 기준 = 배송완료  → 7월 매출
+외부몰 정산 = 구매확정 → 7월 정산 회차
+```
+
+월말에 걸친 건은 기준에 따라 귀속월이 달라지므로 `shipped_out_at`, `delivered_at`을 모두 보관합니다. 자세한 매출 인식 기준은 [매출 정산](../settlement-closing/sales-settlement.md)을 참고합니다.
+
+## API 설계
+
+상태를 직접 바꾸는 API 대신 업무 액션 API를 둡니다.
+
+| 메서드 | 경로 | 설명 |
+| --- | --- | --- |
+| POST | `/api/shipments` | 패킹 완료 수신, 배송 건 생성 |
+| POST | `/api/shipments/{shipmentNo}/ship-out` | 출고확정 반영 |
+| POST | `/api/shipments/{shipmentNo}/cancel` | 집화 전 취소(송장 취소 포함) |
+| POST | `/api/shipments/{shipmentNo}/redelivery` | 배송실패 건 재배송·주소 정정 |
+| GET | `/api/orders/{orderNo}/shipments` | 주문별 배송 건과 송장 조회 |
+
+```json
+{
+  "shipmentNo": "SHP-1001-1",
+  "deliveryStatus": "IN_TRANSIT",
+  "courierCode": "CR01",
+  "waybillNo": "612345678901",
+  "shippedOutAt": "2026-06-29T18:10:00+09:00",
+  "lastEventAt": "2026-06-30T05:12:00+09:00",
+  "lines": [{ "orderLineId": 9902, "productId": 3301, "qty": 2 }]
+}
+```
 
 ## 택배사 API 주의사항
 
@@ -68,9 +154,31 @@ stateDiagram-v2
 - 상태 이벤트 순서가 뒤바뀔 수 있으므로 최신 상태 전이를 검증합니다.
 - 배송지 오류, 규격 초과, 송장 취소 실패를 운영자가 볼 수 있게 합니다.
 
+호출 방식, 재시도, 웹훅 서명 검증 등 상세는 [택배사 연동](../integration/courier.md)에 정리되어 있습니다.
+
+## 예외·장애 케이스
+
+| 상황 | 원인 | 처리 방법 |
+| --- | --- | --- |
+| 출고확정 없이 집화 이벤트 수신 | 확정 누락, 확정 연동 실패 | 이력 저장, 확정 누락 알림 후 WMS 확인 |
+| 집화 후 고객 취소 요청 | 취소 시점이 늦음 | 송장 취소 불가, 수취 거부 또는 반품으로 전환 |
+| 배송완료 후 고객 미수령 주장 | 오배송, 분실 | 택배사 배송 증빙 조회, 사고 접수 |
+| 반송 도착 후 처리 누락 | 반송을 일반 반품으로 착각 | `RETURNED` 건 별도 큐로 관리 |
+| 배송완료 이벤트 누락 | 웹훅 유실 | 폴링 보완, 장기 미완료 감지 |
+
+## 개발 체크리스트
+
+- [ ] 배송 건이 박스 단위로 생성되고 주문 라인과 수량으로 연결되는가
+- [ ] 허용 전이 목록과 순서값으로 상태 역행을 막는가
+- [ ] 출고확정 시각과 배송완료 시각을 모두 저장하는가
+- [ ] 배송 상태 변경이 이벤트로 OMS에 전달되고 OMS가 주문 상태를 집계하는가
+- [ ] 배송실패, 반송 도착 건이 별도 업무 큐로 관리되는가
+
 ## 관련 문서
 
 - [WMS 출고 프로세스](../wms/outbound.md)
 - [택배사 연동](../integration/courier.md)
 - [반품 프로세스](./return-process.md)
 - [멱등성](../integration/idempotency.md)
+- [TMS](./tms.md)
+- [배송 추적](./delivery-tracking.md)
