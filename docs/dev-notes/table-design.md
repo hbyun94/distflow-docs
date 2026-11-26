@@ -21,7 +21,7 @@ sidebar_label: 테이블 설계
 | --- | --- | --- |
 | 기준정보 | 상품, 거래처, 창고, 로케이션처럼 업무의 기준이 되는 데이터 | `products`, `partners`, `warehouses` |
 | 업무 문서 | 주문서, 출고서, 반품서처럼 업무 단위를 표현하는 데이터 | `orders`, `outbound_orders`, `returns` |
-| 라인 데이터 | 상품별 수량과 금액을 가진 상세 행 | `order_lines`, `outbound_lines` |
+| 라인 데이터 | 상품별 수량과 금액을 가진 상세 행 | `order_lines`, `outbound_order_lines` |
 | 이력 데이터 | 상태 변경, 재고 증감, 인터페이스 처리 이력 | `status_history`, `stock_ledger` |
 | 연동 데이터 | 외부 시스템 송수신 메시지와 처리 결과 | `interface_messages`, `api_request_logs` |
 
@@ -57,7 +57,7 @@ erDiagram
 ## 실제 업무 흐름
 
 1. 주문이 접수되면 `orders`, `order_lines`가 생성된다.
-2. 출고 요청이 만들어지면 `outbound_orders`, `outbound_lines`가 생성되고 원주문과 연결된다.
+2. 출고 요청이 만들어지면 `outbound_orders`, `outbound_order_lines`가 생성되고 원주문과 연결된다.
 3. 피킹, 검수, 패킹 과정에서 출고 상태와 작업 이력이 쌓인다.
 4. 출고 확정 시 `stock_ledger`에 재고 차감 이력이 기록되고, `stock_snapshots`의 현재고가 갱신된다.
 5. 배송 지시 후 `deliveries`에 송장과 배송 상태가 저장된다.
@@ -66,7 +66,7 @@ erDiagram
 
 ```mermaid
 flowchart TD
-  A["orders / order_lines"] --> B["outbound_orders / outbound_lines"]
+  A["orders / order_lines"] --> B["outbound_orders / outbound_order_lines"]
   B --> C["picking_tasks"]
   C --> D["stock_ledger"]
   D --> E["stock_snapshots"]
@@ -84,7 +84,7 @@ flowchart TD
 | 화면 | 주요 테이블 | 설계 포인트 |
 | --- | --- | --- |
 | 주문 상세 | `orders`, `order_lines`, `outbound_orders` | 주문 상태와 출고 진행률을 함께 표시 |
-| 출고 상세 | `outbound_orders`, `outbound_lines`, `picking_tasks` | 작업 상태와 확정 수량을 분리 |
+| 출고 상세 | `outbound_orders`, `outbound_order_lines`, `picking_tasks` | 작업 상태와 확정 수량을 분리 |
 | 재고 상세 | `stock_snapshots`, `stock_ledger` | 현재고와 증감 원인을 같이 추적 |
 | 배송 상세 | `deliveries`, `delivery_tracking_logs` | 송장 생성과 배송 추적 이벤트를 분리 |
 | 반품 상세 | `returns`, `return_lines`, `stock_ledger` | 판정 결과가 재고 복구와 연결됨 |
@@ -114,10 +114,10 @@ API는 테이블을 직접 드러내기보다 업무 행위를 기준으로 만�
 | `orders` | `id`, `order_no`, `order_status`, `customer_id`, `ordered_at` | 주문 헤더 |
 | `order_lines` | `id`, `order_id`, `product_id`, `ordered_qty`, `canceled_qty` | 주문 상품 라인 |
 | `outbound_orders` | `id`, `order_id`, `outbound_status`, `warehouse_id` | 출고 업무 헤더 |
-| `outbound_lines` | `id`, `outbound_id`, `product_id`, `requested_qty`, `confirmed_qty` | 출고 상품 라인 |
+| `outbound_order_lines` | `id`, `outbound_order_id`, `product_id`, `requested_qty`, `confirmed_qty` | 출고 상품 라인 |
 | `stock_snapshots` | `product_id`, `warehouse_id`, `location_id`, `stock_qty` | 현재고 스냅샷 |
 | `stock_ledger` | `id`, `product_id`, `movement_type`, `qty`, `source_type`, `source_id` | 재고 증감 이력 |
-| `deliveries` | `id`, `outbound_id`, `invoice_no`, `delivery_status` | 배송 정보 |
+| `deliveries` | `id`, `outbound_order_id`, `invoice_no`, `delivery_status` | 배송 정보 |
 | `returns` | `id`, `order_id`, `return_status`, `reason_code` | 반품 헤더 |
 | `interface_messages` | `id`, `source_system`, `target_system`, `status`, `idempotency_key` | 연동 메시지 |
 
@@ -140,7 +140,7 @@ API는 테이블을 직접 드러내기보다 업무 행위를 기준으로 만�
 | 예외 | 테이블 설계 대응 |
 | --- | --- |
 | 주문이 부분 취소됨 | `order_lines.canceled_qty`와 상태 이력을 함께 기록 |
-| 부분 출고 발생 | `outbound_lines.confirmed_qty`를 요청 수량과 분리 |
+| 부분 출고 발생 | `outbound_order_lines.confirmed_qty`를 요청 수량과 분리 |
 | 출고 확정 후 취소 | 원장 삭제 대신 반대 방향 재고 원장 기록 |
 | 송장 중복 생성 | `deliveries.invoice_no` unique 또는 idempotency key 적용 |
 | 외부 연동 실패 | `interface_messages.status`, `error_message`, `retry_count` 기록 |

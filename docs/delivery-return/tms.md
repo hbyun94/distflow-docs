@@ -33,7 +33,7 @@ sequenceDiagram
   participant OMS
   participant WMS
   participant TMS
-  participant ADP as "택배사 어댑터"
+  participant ADP as 택배사 어댑터
   OMS->>WMS: 출고 요청
   WMS->>TMS: 패킹 완료(박스 규격, 무게)
   TMS->>TMS: 택배사 배정, 배송 건 생성
