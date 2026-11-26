@@ -3,16 +3,33 @@ import type {SearchDoc, SearchResult} from '../types/aiGuide';
 const STOP_WORDS = new Set([
   '관련', '문서', '대해', '대한', '어떻게', '무엇', '인가요', '알려줘',
   '설명', '해주세요', '합니다', '있는', 'the', 'and', 'for', 'with',
+  '뭐야', '언제', '방법', '처리', '어떤', '어디', '하나', '다른', '차이',
 ]);
+
+// 한국어 조사·어미가 붙은 단어("ASN이", "재고는")도 원형으로 매칭되도록 끝 글자를 떼어 낸다.
+// 길이가 긴 것부터 검사하고, 떼어 낸 뒤 2글자 이상 남을 때만 적용한다.
+const TRAILING_PARTICLES = [
+  '으로', '에서', '에게', '까지', '부터', '이랑', '하고', '이야', '인가', '이란', '이면', '해야', '하면',
+  '이', '가', '은', '는', '을', '를', '의', '에', '로', '와', '과', '도', '만', '랑', '야', '란',
+];
+
+function stripParticle(token: string): string {
+  for (const particle of TRAILING_PARTICLES) {
+    if (token.endsWith(particle) && token.length - particle.length >= 2) {
+      return token.slice(0, -particle.length);
+    }
+  }
+  return token;
+}
 
 export function tokenizeQuestion(question: string): string[] {
   return [
     ...new Set(
       question
         .toLocaleLowerCase('ko')
-        .replace(/[^\p{L}\p{N}]+/gu, ' ')
+        .replace(/[^\p{L}\p{N}_]+/gu, ' ')
         .split(/\s+/)
-        .map((keyword) => keyword.trim())
+        .map((keyword) => stripParticle(keyword.trim()))
         .filter((keyword) => keyword.length >= 2 && !STOP_WORDS.has(keyword)),
     ),
   ];

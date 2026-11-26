@@ -4,17 +4,17 @@ import {
   createGeminiEmbeddingProvider,
 } from '../providers/geminiEmbeddingProvider';
 import {mockProvider} from '../providers/mockProvider';
+import {HYBRID_SEARCH_DEFAULTS, hybridSearch} from '../retrieval/hybridSearch';
 import {loadVectorIndex} from '../retrieval/vectorIndex';
 import type {AskRequest, Env, VectorSearchResult} from '../types';
-import {findTopKChunks} from '../utils/vectorSearch';
 
 interface PagesFunctionContext {
   request: Request;
   env: Env;
 }
 
-const RETRIEVAL_TOP_K = 3;
-const MINIMUM_SIMILARITY = 0.35;
+const OUT_OF_SCOPE_MESSAGE =
+  'DistFlow 문서에서 관련 내용을 찾지 못했습니다. 주문, 재고, 창고, 배송, 정산, 시스템 연동처럼 유통 시스템에 관한 질문을 입력해 주세요.';
 
 function json(body: unknown, status = 200): Response {
   return Response.json(body, {
@@ -108,12 +108,8 @@ export async function onRequestPost({request, env}: PagesFunctionContext): Promi
       );
     }
 
-    relatedChunks = findTopKChunks(
-      vectorIndex.chunks,
-      questionEmbedding,
-      RETRIEVAL_TOP_K,
-      MINIMUM_SIMILARITY,
-    );
+    // 임베딩 + 키워드 하이브리드 검색. 임베딩 최고 유사도가 기준점 미만이면 문서와 무관한 질문으로 본다.
+    relatedChunks = hybridSearch(vectorIndex.chunks, questionEmbedding, question).results;
   } catch (error) {
     console.error(
       'Embedding retrieval failed:',
@@ -140,7 +136,7 @@ export async function onRequestPost({request, env}: PagesFunctionContext): Promi
   }
 
   if (relatedChunks.length === 0) {
-    return json({error: '관련 문서를 찾지 못했습니다.'}, 404);
+    return json({error: OUT_OF_SCOPE_MESSAGE}, 404);
   }
 
   try {
@@ -159,7 +155,11 @@ export async function onRequestPost({request, env}: PagesFunctionContext): Promi
       ),
     };
 
-    return json(await createGeminiProvider(env.GEMINI_API_KEY).answer(answerRequest));
+    const answer = await createGeminiProvider(env.GEMINI_API_KEY).answer(answerRequest);
+    return json({
+      ...answer,
+      retrieval: {type: 'hybrid-static-index', topK: HYBRID_SEARCH_DEFAULTS.topK},
+    });
   } catch (error) {
     console.error(
       'Gemini answer generation failed:',

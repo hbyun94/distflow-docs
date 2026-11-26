@@ -1,7 +1,8 @@
 // AI Guide 검색 품질 평가
 //
 // eval/rag-eval-set.json 의 질문마다 검색을 실행하고, 정답 문서가 상위 몇 위에 나오는지 채점한다.
-// - embedding: /api/ask 와 같은 방식 (질문 임베딩 → findTopKChunks, Top-3, score ≥ 0.35)
+// - hybrid:    현재 /api/ask 방식 (임베딩 + 키워드 RRF, 문서당 최대 2청크, 임베딩 유사도 기준점)
+// - embedding: 이전 /api/ask 방식 (임베딩만, Top-3, score ≥ 0.35) — 비교 기준선
 // - keyword:   AI Guide 화면의 "관련 문서 찾기"와 같은 searchDocuments
 //
 // 질문 임베딩은 eval/.cache 에 저장해 두므로 같은 질문은 API를 다시 호출하지 않는다.
@@ -17,15 +18,17 @@ import {
 } from '../shared/geminiEmbedding.js';
 import {findTopKChunks} from '../functions/utils/vectorSearch.ts';
 import {searchDocuments} from '../src/utils/searchDocs.ts';
+import {HYBRID_SEARCH_DEFAULTS, hybridSearch} from '../functions/retrieval/hybridSearch.ts';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const evalSetPath = path.join(projectRoot, 'eval', 'rag-eval-set.json');
 const cachePath = path.join(projectRoot, 'eval', '.cache', 'question-embeddings.json');
 const resultPath = path.join(projectRoot, 'eval', 'results', 'latest.json');
 
-// /api/ask 와 같은 값
+// 이전 /api/ask 값 (embedding 기준선)
 const RETRIEVAL_TOP_K = 3;
 const MINIMUM_SIMILARITY = 0.35;
+const HYBRID_THRESHOLD = HYBRID_SEARCH_DEFAULTS.minimumSimilarity;
 const MRR_DEPTH = 10;
 
 async function readJson(filePath, fallback) {
@@ -143,7 +146,7 @@ async function main() {
   }
 
   const embeddings = await embedQuestions(evalSet.questions);
-  const methods = {embedding: [], keyword: []};
+  const methods = {hybrid: [], embedding: [], keyword: []};
 
   for (const q of inScope) {
     const embedding = embeddings.get(q.id);
@@ -158,6 +161,20 @@ async function main() {
       ...score(embeddingRanking, embeddingAnswer, q.expected),
       top3: embeddingAnswer,
       topScore: Number((answerChunks[0]?.score ?? allChunks[0]?.score ?? 0).toFixed(4)),
+    });
+
+    // hybrid: 순위 품질만 보기 위해 기준점은 끄고(-1) 잰다. 기준점 효과는 아래에서 따로 잰다.
+    const hybridAll = hybridSearch(vectorIndex.chunks, embedding, q.question, {
+      minimumSimilarity: -1,
+      topK: vectorIndex.chunks.length,
+      maxChunksPerDoc: vectorIndex.chunks.length,
+    }).results;
+    const hybridAnswer = hybridSearch(vectorIndex.chunks, embedding, q.question, {minimumSimilarity: -1}).results;
+    methods.hybrid.push({
+      ...q,
+      ...score(toDocRanking(hybridAll), toDocRanking(hybridAnswer), q.expected),
+      top3: toDocRanking(hybridAnswer),
+      topScore: Number((allChunks[0]?.score ?? 0).toFixed(4)),
     });
 
     // keyword: 화면의 관련 문서 찾기
@@ -178,7 +195,8 @@ async function main() {
       question: q.question,
       topScore: Number(top.score.toFixed(4)),
       topSource: docIdOf(top.source),
-      rejected: top.score < MINIMUM_SIMILARITY,
+      rejected: top.score < HYBRID_THRESHOLD,
+      rejectedByOldThreshold: top.score < MINIMUM_SIMILARITY,
     };
   });
   const inScopeTopScores = methods.embedding.map((row) => row.topScore).sort((a, b) => a - b);
@@ -187,13 +205,18 @@ async function main() {
   console.log(
     `평가셋 ${evalSet.questions.length}문항 · 인덱스 ${vectorIndex.chunks.length} chunks (${vectorIndex.generatedAt})`,
   );
-  printTable('Embedding 검색 (AI 답변에 쓰는 방식)', methods.embedding);
+  printTable('Hybrid 검색 (현재 AI 답변 방식)', methods.hybrid);
+  printTable('Embedding 검색 (이전 AI 답변 방식)', methods.embedding);
   printTable('Keyword 검색 (관련 문서 찾기)', methods.keyword);
 
   if (rejection.length > 0) {
     const rejectedCount = rejection.filter((row) => row.rejected).length;
-    console.log(`\n## 무관한 질문 거르기 (임계값 ${MINIMUM_SIMILARITY})`);
-    console.log(`걸러낸 질문: ${rejectedCount}/${rejection.length} (${pct(rejectedCount / rejection.length).trim()})`);
+    const keptInScope = inScopeTopScores.filter((value) => value >= HYBRID_THRESHOLD).length;
+    console.log(`\n## 무관한 질문 거르기 (기준점 ${HYBRID_THRESHOLD}, 이전 ${MINIMUM_SIMILARITY})`);
+    console.log(
+      `무관한 질문 걸러냄: ${rejectedCount}/${rejection.length} (이전 ${rejection.filter((row) => row.rejectedByOldThreshold).length}/${rejection.length})`,
+    );
+    console.log(`관련 질문 통과: ${keptInScope}/${inScopeTopScores.length}`);
     console.log(
       `관련 질문 1위 점수: 최소 ${inScopeTopScores[0]} · 중앙값 ${inScopeTopScores[Math.floor(inScopeTopScores.length / 2)]}`,
     );
@@ -205,8 +228,19 @@ async function main() {
     }
   }
 
-  console.log('\n## Embedding 검색이 Top-3에서 놓친 질문');
-  for (const row of methods.embedding.filter((r) => !r.hit3)) {
+  // 기준점 후보별: 관련 질문을 얼마나 살리고 무관한 질문을 얼마나 거르는지
+  console.log('\n## 기준점 후보 비교');
+  console.log('기준점 | 관련 질문 통과 | 무관한 질문 거름');
+  const sweep = [];
+  for (let t = 0.55; t <= 0.701; t += 0.01) {
+    const kept = inScopeTopScores.filter((value) => value >= t).length;
+    const rejected = outScopeTopScores.filter((value) => value < t).length;
+    sweep.push({threshold: Number(t.toFixed(2)), kept, rejected});
+    console.log(`${t.toFixed(2)}   | ${kept}/${inScopeTopScores.length}          | ${rejected}/${outScopeTopScores.length}`);
+  }
+
+  console.log('\n## Hybrid 검색이 Top-3에서 놓친 질문');
+  for (const row of methods.hybrid.filter((r) => !r.hit3)) {
     console.log(`- ${row.id} [${row.type}] ${row.question}`);
     console.log(`    정답: ${row.expected.join(', ')} · 정답 순위: ${row.rank ?? '10위 밖'}`);
     console.log(`    Top-3: ${row.top3.join(', ') || '(임계값 0.35 이상 없음)'}`);
@@ -216,7 +250,8 @@ async function main() {
     evaluatedAt: new Date().toISOString(),
     vectorIndexGeneratedAt: vectorIndex.generatedAt,
     chunks: vectorIndex.chunks.length,
-    settings: {topK: RETRIEVAL_TOP_K, minimumSimilarity: MINIMUM_SIMILARITY, mrrDepth: MRR_DEPTH},
+    settings: {hybrid: HYBRID_SEARCH_DEFAULTS, embeddingBaseline: {topK: RETRIEVAL_TOP_K, minimumSimilarity: MINIMUM_SIMILARITY}, mrrDepth: MRR_DEPTH},
+    thresholdSweep: sweep,
     summary: Object.fromEntries(
       Object.entries(methods).map(([name, rows]) => [
         name,

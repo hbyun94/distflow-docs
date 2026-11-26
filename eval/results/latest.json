@@ -1,13 +1,124 @@
 {
-  "evaluatedAt": "2026-11-26T07:53:55.203Z",
-  "vectorIndexGeneratedAt": "2026-11-26T05:02:29.731Z",
-  "chunks": 218,
+  "evaluatedAt": "2026-11-26T08:08:04.526Z",
+  "vectorIndexGeneratedAt": "2026-11-26T08:08:03.742Z",
+  "chunks": 219,
   "settings": {
-    "topK": 3,
-    "minimumSimilarity": 0.35,
+    "hybrid": {
+      "topK": 3,
+      "minimumSimilarity": 0.64,
+      "rrfK": 60,
+      "maxChunksPerDoc": 2,
+      "keywordWeight": 0.3
+    },
+    "embeddingBaseline": {
+      "topK": 3,
+      "minimumSimilarity": 0.35
+    },
     "mrrDepth": 10
   },
+  "thresholdSweep": [
+    {
+      "threshold": 0.55,
+      "kept": 40,
+      "rejected": 5
+    },
+    {
+      "threshold": 0.56,
+      "kept": 40,
+      "rejected": 6
+    },
+    {
+      "threshold": 0.57,
+      "kept": 40,
+      "rejected": 7
+    },
+    {
+      "threshold": 0.58,
+      "kept": 40,
+      "rejected": 7
+    },
+    {
+      "threshold": 0.59,
+      "kept": 40,
+      "rejected": 7
+    },
+    {
+      "threshold": 0.6,
+      "kept": 40,
+      "rejected": 7
+    },
+    {
+      "threshold": 0.61,
+      "kept": 40,
+      "rejected": 8
+    },
+    {
+      "threshold": 0.62,
+      "kept": 40,
+      "rejected": 8
+    },
+    {
+      "threshold": 0.63,
+      "kept": 40,
+      "rejected": 8
+    },
+    {
+      "threshold": 0.64,
+      "kept": 40,
+      "rejected": 8
+    },
+    {
+      "threshold": 0.65,
+      "kept": 40,
+      "rejected": 8
+    },
+    {
+      "threshold": 0.66,
+      "kept": 40,
+      "rejected": 8
+    },
+    {
+      "threshold": 0.67,
+      "kept": 40,
+      "rejected": 8
+    },
+    {
+      "threshold": 0.68,
+      "kept": 38,
+      "rejected": 8
+    },
+    {
+      "threshold": 0.69,
+      "kept": 38,
+      "rejected": 8
+    },
+    {
+      "threshold": 0.7,
+      "kept": 38,
+      "rejected": 8
+    }
+  ],
   "summary": {
+    "hybrid": {
+      "all": {
+        "count": 40,
+        "recallAt1": 0.9,
+        "recallAt3": 1,
+        "mrrAt10": 0.95
+      },
+      "semantic": {
+        "count": 24,
+        "recallAt1": 0.8333333333333334,
+        "recallAt3": 1,
+        "mrrAt10": 0.9166666666666666
+      },
+      "keyword": {
+        "count": 16,
+        "recallAt1": 1,
+        "recallAt3": 1,
+        "mrrAt10": 1
+      }
+    },
     "embedding": {
       "all": {
         "count": 40,
@@ -31,26 +142,26 @@
     "keyword": {
       "all": {
         "count": 40,
-        "recallAt1": 0.5,
-        "recallAt3": 0.675,
-        "mrrAt10": 0.6085416666666666
+        "recallAt1": 0.625,
+        "recallAt3": 0.725,
+        "mrrAt10": 0.697390873015873
       },
       "semantic": {
         "count": 24,
-        "recallAt1": 0.20833333333333334,
-        "recallAt3": 0.4583333333333333,
-        "mrrAt10": 0.3753472222222222
+        "recallAt1": 0.4583333333333333,
+        "recallAt3": 0.5833333333333334,
+        "mrrAt10": 0.5581514550264549
       },
       "keyword": {
         "count": 16,
-        "recallAt1": 0.9375,
-        "recallAt3": 1,
-        "mrrAt10": 0.9583333333333334
+        "recallAt1": 0.875,
+        "recallAt3": 0.9375,
+        "mrrAt10": 0.90625
       }
     }
   },
   "outOfScope": {
-    "rejected": 0,
+    "rejected": 8,
     "total": 8,
     "inScopeTopScoreMin": 0.6709,
     "outOfScopeTopScoreMax": 0.6055,
@@ -60,60 +171,788 @@
         "question": "파스타 맛있게 만드는 법",
         "topScore": 0.5606,
         "topSource": "master-data/partner-master",
-        "rejected": false
+        "rejected": true,
+        "rejectedByOldThreshold": false
       },
       {
         "id": "q42",
         "question": "오늘 서울 날씨 어때?",
-        "topScore": 0.5112,
-        "topSource": "settlement-closing/daily-closing",
-        "rejected": false
+        "topScore": 0.5245,
+        "topSource": "dev-notes/rag-ai-guide",
+        "rejected": true,
+        "rejectedByOldThreshold": false
       },
       {
         "id": "q43",
         "question": "리액트 useEffect 의존성 배열은 언제 써?",
         "topScore": 0.5218,
         "topSource": "dev-notes/api-design",
-        "rejected": false
+        "rejected": true,
+        "rejectedByOldThreshold": false
       },
       {
         "id": "q44",
         "question": "연차 휴가는 며칠이야?",
         "topScore": 0.548,
         "topSource": "erp/credit-limit",
-        "rejected": false
+        "rejected": true,
+        "rejectedByOldThreshold": false
       },
       {
         "id": "q45",
         "question": "주식 투자 종목 추천해줘",
         "topScore": 0.6055,
         "topSource": "erp/purchase-sales",
-        "rejected": false
+        "rejected": true,
+        "rejectedByOldThreshold": false
       },
       {
         "id": "q46",
         "question": "영어 회화 공부 방법",
-        "topScore": 0.5408,
+        "topScore": 0.5486,
         "topSource": "dev-notes/rag-ai-guide",
-        "rejected": false
+        "rejected": true,
+        "rejectedByOldThreshold": false
       },
       {
         "id": "q47",
         "question": "강아지 산책은 하루에 몇 번?",
-        "topScore": 0.5053,
-        "topSource": "dev-notes/rag-ai-guide",
-        "rejected": false
+        "topScore": 0.504,
+        "topSource": "ordering/reorder-quantity",
+        "rejected": true,
+        "rejectedByOldThreshold": false
       },
       {
         "id": "q48",
         "question": "노트북 배터리 오래 쓰는 법",
         "topScore": 0.5565,
         "topSource": "dev-notes/performance",
-        "rejected": false
+        "rejected": true,
+        "rejectedByOldThreshold": false
       }
     ]
   },
   "details": {
+    "hybrid": [
+      {
+        "id": "q01",
+        "type": "semantic",
+        "question": "주문 가능한 재고 수량은 어떻게 계산해?",
+        "expected": [
+          "inventory/available-stock"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "inventory/available-stock",
+          "order-sales/order-inventory-reservation",
+          "ordering/reorder-quantity"
+        ],
+        "topScore": 0.7873
+      },
+      {
+        "id": "q02",
+        "type": "semantic",
+        "question": "창고에서 이미 출고 확정한 걸 되돌리려면 어떻게 처리해야 해?",
+        "expected": [
+          "wms/confirmation-cancel"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "wms/confirmation-cancel",
+          "wms/outbound",
+          "wms/return-process"
+        ],
+        "topScore": 0.7928
+      },
+      {
+        "id": "q03",
+        "type": "semantic",
+        "question": "시스템 재고랑 실제로 센 재고가 왜 다를까?",
+        "expected": [
+          "inventory/book-stock-vs-actual-stock"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "inventory/book-stock-vs-actual-stock",
+          "inventory/overview",
+          "wms/stock-taking"
+        ],
+        "topScore": 0.7752
+      },
+      {
+        "id": "q04",
+        "type": "semantic",
+        "question": "결품을 막으려면 재고를 얼마나 더 들고 있어야 해?",
+        "expected": [
+          "inventory/safety-stock"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "inventory/safety-stock",
+          "ordering/reorder-quantity",
+          "dev-notes/inventory-deduction-timing"
+        ],
+        "topScore": 0.7536
+      },
+      {
+        "id": "q05",
+        "type": "semantic",
+        "question": "같은 요청이 두 번 들어와도 한 번만 처리되게 하려면?",
+        "expected": [
+          "integration/idempotency"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "integration/idempotency",
+          "pda/sync-queue"
+        ],
+        "topScore": 0.7544
+      },
+      {
+        "id": "q06",
+        "type": "semantic",
+        "question": "연동이 실패하면 언제 어떻게 다시 보내?",
+        "expected": [
+          "integration/retry"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "integration/retry",
+          "integration/overview",
+          "integration/idempotency"
+        ],
+        "topScore": 0.7093
+      },
+      {
+        "id": "q07",
+        "type": "semantic",
+        "question": "주문 10개 중 일부만 배송됐을 때 주문 상태는 어떻게 돼?",
+        "expected": [
+          "delivery-return/partial-delivery"
+        ],
+        "hit1": false,
+        "hit3": true,
+        "reciprocalRank": 0.5,
+        "rank": 2,
+        "top3": [
+          "order-sales/order-status",
+          "delivery-return/partial-delivery",
+          "order-sales/partial-cancel"
+        ],
+        "topScore": 0.7746
+      },
+      {
+        "id": "q08",
+        "type": "semantic",
+        "question": "고객이 물건을 돌려보내면 환불은 어떤 순서로 처리돼?",
+        "expected": [
+          "delivery-return/refund-process",
+          "delivery-return/return-process"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "delivery-return/refund-process",
+          "delivery-return/return-process"
+        ],
+        "topScore": 0.7785
+      },
+      {
+        "id": "q09",
+        "type": "semantic",
+        "question": "교환할 때 회수랑 재발송 중 뭘 먼저 해?",
+        "expected": [
+          "delivery-return/exchange-process"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "delivery-return/exchange-process",
+          "delivery-return/return-process"
+        ],
+        "topScore": 0.7659
+      },
+      {
+        "id": "q10",
+        "type": "semantic",
+        "question": "한 달 숫자를 확정하고 잠그는 절차는?",
+        "expected": [
+          "settlement-closing/monthly-closing"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "settlement-closing/monthly-closing",
+          "inventory/stock-closing",
+          "settlement-closing/daily-closing"
+        ],
+        "topScore": 0.7659
+      },
+      {
+        "id": "q11",
+        "type": "semantic",
+        "question": "카드사나 결제대행사 입금 내역이랑 우리 주문 금액을 맞춰보는 방법",
+        "expected": [
+          "settlement-closing/payment-reconciliation"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "settlement-closing/payment-reconciliation",
+          "integration/payment-gateway"
+        ],
+        "topScore": 0.7713
+      },
+      {
+        "id": "q12",
+        "type": "semantic",
+        "question": "거래처가 아직 안 준 돈을 기간별로 관리하는 방법",
+        "expected": [
+          "settlement-closing/receivables"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "settlement-closing/receivables",
+          "master-data/partner-master",
+          "erp/credit-limit"
+        ],
+        "topScore": 0.7799
+      },
+      {
+        "id": "q13",
+        "type": "semantic",
+        "question": "재고 수량이 바뀔 때마다 이력을 남기는 장부 설계",
+        "expected": [
+          "inventory/stock-ledger"
+        ],
+        "hit1": false,
+        "hit3": true,
+        "reciprocalRank": 0.5,
+        "rank": 2,
+        "top3": [
+          "inventory/book-stock-vs-actual-stock",
+          "inventory/stock-ledger"
+        ],
+        "topScore": 0.7819
+      },
+      {
+        "id": "q14",
+        "type": "semantic",
+        "question": "두 명이 동시에 마지막 재고를 주문하면 어떻게 막아?",
+        "expected": [
+          "dev-notes/concurrency",
+          "order-sales/order-inventory-reservation",
+          "inventory/available-stock"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "order-sales/order-inventory-reservation",
+          "dev-notes/concurrency"
+        ],
+        "topScore": 0.7216
+      },
+      {
+        "id": "q15",
+        "type": "semantic",
+        "question": "재고는 주문할 때 빼야 해 출고할 때 빼야 해?",
+        "expected": [
+          "dev-notes/inventory-deduction-timing"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "dev-notes/inventory-deduction-timing",
+          "order-sales/order-inventory-reservation"
+        ],
+        "topScore": 0.8036
+      },
+      {
+        "id": "q16",
+        "type": "semantic",
+        "question": "창고 안에서 물건 위치 코드는 어떤 규칙으로 정해?",
+        "expected": [
+          "wms/location",
+          "master-data/warehouse-location"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "wms/location",
+          "master-data/warehouse-location"
+        ],
+        "topScore": 0.7798
+      },
+      {
+        "id": "q17",
+        "type": "semantic",
+        "question": "창고 직원이 들고 다니는 단말기가 인터넷이 끊겨도 작업하게 하려면?",
+        "expected": [
+          "pda/offline-first",
+          "pda/sync-queue"
+        ],
+        "hit1": false,
+        "hit3": true,
+        "reciprocalRank": 0.5,
+        "rank": 2,
+        "top3": [
+          "pda/overview",
+          "pda/offline-first"
+        ],
+        "topScore": 0.7564
+      },
+      {
+        "id": "q18",
+        "type": "semantic",
+        "question": "같은 바코드를 실수로 두 번 찍었을 때 처리",
+        "expected": [
+          "pda/duplicate-scan"
+        ],
+        "hit1": false,
+        "hit3": true,
+        "reciprocalRank": 0.5,
+        "rank": 2,
+        "top3": [
+          "master-data/barcode",
+          "pda/duplicate-scan"
+        ],
+        "topScore": 0.7868
+      },
+      {
+        "id": "q19",
+        "type": "semantic",
+        "question": "주문을 일부 상품만 취소하면 쿠폰이랑 배송비는 어떻게 다시 계산해?",
+        "expected": [
+          "order-sales/partial-cancel"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "order-sales/partial-cancel",
+          "delivery-return/refund-process",
+          "delivery-return/partial-delivery"
+        ],
+        "topScore": 0.7471
+      },
+      {
+        "id": "q20",
+        "type": "semantic",
+        "question": "거래처별로 외상 한도를 넘지 않게 막는 방법",
+        "expected": [
+          "erp/credit-limit"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "erp/credit-limit",
+          "settlement-closing/receivables"
+        ],
+        "topScore": 0.7883
+      },
+      {
+        "id": "q21",
+        "type": "semantic",
+        "question": "자체 어드민이랑 ERP는 뭐가 달라?",
+        "expected": [
+          "system-boundaries",
+          "erp/overview"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "system-boundaries",
+          "erp/overview"
+        ],
+        "topScore": 0.7451
+      },
+      {
+        "id": "q22",
+        "type": "semantic",
+        "question": "언제 다시 발주를 넣고 몇 개를 주문해야 하는지 계산",
+        "expected": [
+          "ordering/reorder-quantity"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "ordering/reorder-quantity",
+          "ordering/ordering-process"
+        ],
+        "topScore": 0.8261
+      },
+      {
+        "id": "q23",
+        "type": "semantic",
+        "question": "매장 계산대 판매 데이터를 본사 시스템으로 넘기는 방식",
+        "expected": [
+          "integration/pos-erp",
+          "order-sales/pos"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "order-sales/pos",
+          "integration/pos-erp"
+        ],
+        "topScore": 0.7386
+      },
+      {
+        "id": "q24",
+        "type": "semantic",
+        "question": "여러 쇼핑몰에서 들어온 주문을 한곳으로 모으는 시스템",
+        "expected": [
+          "order-sales/oms",
+          "integration/external-mall"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "order-sales/oms",
+          "intro",
+          "system-boundaries"
+        ],
+        "topScore": 0.7754
+      },
+      {
+        "id": "q25",
+        "type": "keyword",
+        "question": "ASN이 뭐야?",
+        "expected": [
+          "ordering/ordering-to-inbound",
+          "wms/inbound",
+          "integration/edi",
+          "scm/overview"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "ordering/ordering-to-inbound",
+          "integration/edi",
+          "wms/inbound"
+        ],
+        "topScore": 0.6709
+      },
+      {
+        "id": "q26",
+        "type": "keyword",
+        "question": "MOQ랑 발주 배수 반올림 규칙",
+        "expected": [
+          "ordering/minimum-order-unit",
+          "ordering/reorder-quantity"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "ordering/minimum-order-unit",
+          "ordering/reorder-quantity"
+        ],
+        "topScore": 0.8079
+      },
+      {
+        "id": "q27",
+        "type": "keyword",
+        "question": "ROP 계산식",
+        "expected": [
+          "ordering/reorder-quantity",
+          "inventory/safety-stock"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "ordering/reorder-quantity",
+          "inventory/safety-stock"
+        ],
+        "topScore": 0.7219
+      },
+      {
+        "id": "q28",
+        "type": "keyword",
+        "question": "GS1-128 AI 17 유통기한 파싱",
+        "expected": [
+          "pda/barcode-scan",
+          "master-data/barcode"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "pda/barcode-scan",
+          "integration/edi"
+        ],
+        "topScore": 0.7311
+      },
+      {
+        "id": "q29",
+        "type": "keyword",
+        "question": "GTIN 체크디지트 계산",
+        "expected": [
+          "master-data/barcode",
+          "pda/barcode-scan"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "pda/barcode-scan",
+          "master-data/barcode"
+        ],
+        "topScore": 0.7338
+      },
+      {
+        "id": "q30",
+        "type": "keyword",
+        "question": "interface_messages RETRY_WAITING 상태",
+        "expected": [
+          "integration/interface-table",
+          "integration/retry"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "integration/interface-table",
+          "integration/retry"
+        ],
+        "topScore": 0.7511
+      },
+      {
+        "id": "q31",
+        "type": "keyword",
+        "question": "PARTIALLY_SHIPPED 상태는 언제 돼?",
+        "expected": [
+          "delivery-return/partial-delivery",
+          "order-sales/order-status"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "delivery-return/partial-delivery",
+          "order-sales/order-status",
+          "delivery-return/delivery-process"
+        ],
+        "topScore": 0.7952
+      },
+      {
+        "id": "q32",
+        "type": "keyword",
+        "question": "INBOUND_CANCEL 수불은 언제 생겨?",
+        "expected": [
+          "wms/confirmation-cancel",
+          "inventory/stock-ledger",
+          "wms/inbound"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "inventory/stock-ledger",
+          "wms/confirmation-cancel"
+        ],
+        "topScore": 0.7495
+      },
+      {
+        "id": "q33",
+        "type": "keyword",
+        "question": "망취소 처리",
+        "expected": [
+          "integration/payment-gateway"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "integration/payment-gateway",
+          "settlement-closing/payment-reconciliation",
+          "wms/confirmation-cancel"
+        ],
+        "topScore": 0.7107
+      },
+      {
+        "id": "q34",
+        "type": "keyword",
+        "question": "EDI ORDERS DESADV INVOIC 문서 유형",
+        "expected": [
+          "integration/edi"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "integration/edi",
+          "ordering/overview"
+        ],
+        "topScore": 0.7868
+      },
+      {
+        "id": "q35",
+        "type": "keyword",
+        "question": "미수금 에이징 표",
+        "expected": [
+          "settlement-closing/receivables"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "settlement-closing/receivables",
+          "settlement-closing/purchase-settlement"
+        ],
+        "topScore": 0.7309
+      },
+      {
+        "id": "q36",
+        "type": "keyword",
+        "question": "SKIP LOCKED로 배치 중복 처리 막기",
+        "expected": [
+          "integration/interface-table",
+          "dev-notes/batch",
+          "dev-notes/concurrency"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "dev-notes/batch",
+          "integration/interface-table"
+        ],
+        "topScore": 0.7483
+      },
+      {
+        "id": "q37",
+        "type": "keyword",
+        "question": "SELECT FOR UPDATE랑 조건부 UPDATE 차이",
+        "expected": [
+          "dev-notes/concurrency",
+          "inventory/available-stock",
+          "order-sales/order-inventory-reservation"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "dev-notes/concurrency",
+          "order-sales/order-inventory-reservation"
+        ],
+        "topScore": 0.6788
+      },
+      {
+        "id": "q38",
+        "type": "keyword",
+        "question": "역발행 세금계산서",
+        "expected": [
+          "settlement-closing/tax-invoice"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "settlement-closing/tax-invoice",
+          "erp/purchase-sales"
+        ],
+        "topScore": 0.751
+      },
+      {
+        "id": "q39",
+        "type": "keyword",
+        "question": "TMS 역할",
+        "expected": [
+          "delivery-return/tms"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "delivery-return/tms",
+          "system-boundaries"
+        ],
+        "topScore": 0.757
+      },
+      {
+        "id": "q40",
+        "type": "keyword",
+        "question": "ITF-14 박스 바코드",
+        "expected": [
+          "master-data/barcode",
+          "pda/barcode-scan",
+          "master-data/product-master"
+        ],
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
+        "top3": [
+          "master-data/barcode",
+          "pda/barcode-scan"
+        ],
+        "topScore": 0.7519
+      }
+    ],
     "embedding": [
       {
         "id": "q01",
@@ -849,12 +1688,12 @@
         ],
         "hit1": false,
         "hit3": false,
-        "reciprocalRank": 0.25,
-        "rank": 4,
+        "reciprocalRank": 0,
+        "rank": null,
         "top3": [
+          "master-data/warehouse-location",
           "wms/outbound",
-          "pda/outbound-scan",
-          "integration/idempotency"
+          "pda/outbound-scan"
         ]
       },
       {
@@ -865,13 +1704,13 @@
           "inventory/book-stock-vs-actual-stock"
         ],
         "hit1": false,
-        "hit3": false,
-        "reciprocalRank": 0,
-        "rank": null,
+        "hit3": true,
+        "reciprocalRank": 0.3333333333333333,
+        "rank": 3,
         "top3": [
           "intro",
           "system-boundaries",
-          "inventory/overview"
+          "inventory/book-stock-vs-actual-stock"
         ]
       },
       {
@@ -881,14 +1720,14 @@
         "expected": [
           "inventory/safety-stock"
         ],
-        "hit1": false,
+        "hit1": true,
         "hit3": true,
-        "reciprocalRank": 0.5,
-        "rank": 2,
+        "reciprocalRank": 1,
+        "rank": 1,
         "top3": [
-          "inventory/overview",
           "inventory/safety-stock",
-          "order-sales/order-process"
+          "inventory/overview",
+          "dev-notes/inventory-deduction-timing"
         ]
       },
       {
@@ -900,12 +1739,12 @@
         ],
         "hit1": false,
         "hit3": false,
-        "reciprocalRank": 0.16666666666666666,
-        "rank": 6,
+        "reciprocalRank": 0.2,
+        "rank": 5,
         "top3": [
-          "dev-notes/api-design",
-          "integration/oms-wms",
-          "dev-notes/concurrency"
+          "pda/sync-queue",
+          "dev-notes/concurrency",
+          "dev-notes/api-design"
         ]
       },
       {
@@ -915,14 +1754,14 @@
         "expected": [
           "integration/retry"
         ],
-        "hit1": true,
-        "hit3": true,
-        "reciprocalRank": 1,
-        "rank": 1,
+        "hit1": false,
+        "hit3": false,
+        "reciprocalRank": 0.125,
+        "rank": 8,
         "top3": [
-          "integration/retry",
-          "pda/sync-queue",
-          "integration/idempotency"
+          "integration/external-mall",
+          "integration/overview",
+          "integration/erp-wms"
         ]
       },
       {
@@ -934,8 +1773,8 @@
         ],
         "hit1": false,
         "hit3": false,
-        "reciprocalRank": 0.1,
-        "rank": 10,
+        "reciprocalRank": 0.14285714285714285,
+        "rank": 7,
         "top3": [
           "order-sales/order-status",
           "order-sales/order-process",
@@ -955,9 +1794,9 @@
         "reciprocalRank": 1,
         "rank": 1,
         "top3": [
-          "delivery-return/return-process",
-          "delivery-return/return-management",
-          "dev-notes/status-design"
+          "delivery-return/refund-process",
+          "delivery-return/exchange-process",
+          "delivery-return/delivery-process"
         ]
       },
       {
@@ -967,14 +1806,14 @@
         "expected": [
           "delivery-return/exchange-process"
         ],
-        "hit1": false,
+        "hit1": true,
         "hit3": true,
-        "reciprocalRank": 0.5,
-        "rank": 2,
+        "reciprocalRank": 1,
+        "rank": 1,
         "top3": [
-          "delivery-return/delivery-process",
           "delivery-return/exchange-process",
-          "delivery-return/partial-delivery"
+          "integration/oms-wms",
+          "delivery-return/return-management"
         ]
       },
       {
@@ -984,14 +1823,14 @@
         "expected": [
           "settlement-closing/monthly-closing"
         ],
-        "hit1": false,
+        "hit1": true,
         "hit3": true,
-        "reciprocalRank": 0.3333333333333333,
-        "rank": 3,
+        "reciprocalRank": 1,
+        "rank": 1,
         "top3": [
-          "settlement-closing/daily-closing",
-          "inventory/stock-closing",
-          "settlement-closing/monthly-closing"
+          "settlement-closing/monthly-closing",
+          "wms/confirmation-cancel",
+          "order-sales/sales-confirmation"
         ]
       },
       {
@@ -1001,14 +1840,14 @@
         "expected": [
           "settlement-closing/payment-reconciliation"
         ],
-        "hit1": false,
-        "hit3": false,
-        "reciprocalRank": 0.125,
-        "rank": 8,
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
         "top3": [
-          "integration/payment-gateway",
-          "order-sales/order-inventory-reservation",
-          "erp/credit-limit"
+          "settlement-closing/payment-reconciliation",
+          "ordering/minimum-order-unit",
+          "integration/payment-gateway"
         ]
       },
       {
@@ -1019,13 +1858,13 @@
           "settlement-closing/receivables"
         ],
         "hit1": false,
-        "hit3": false,
-        "reciprocalRank": 0,
-        "rank": null,
+        "hit3": true,
+        "reciprocalRank": 0.5,
+        "rank": 2,
         "top3": [
-          "erp/credit-limit",
           "master-data/partner-master",
-          "inventory/available-stock"
+          "settlement-closing/receivables",
+          "erp/credit-limit"
         ]
       },
       {
@@ -1037,12 +1876,12 @@
         ],
         "hit1": false,
         "hit3": false,
-        "reciprocalRank": 0,
-        "rank": null,
+        "reciprocalRank": 0.1111111111111111,
+        "rank": 9,
         "top3": [
           "inventory/book-stock-vs-actual-stock",
-          "inventory/adjustment",
-          "wms/stock-taking"
+          "dev-notes/table-design",
+          "inventory/adjustment"
         ]
       },
       {
@@ -1054,14 +1893,14 @@
           "order-sales/order-inventory-reservation",
           "inventory/available-stock"
         ],
-        "hit1": false,
+        "hit1": true,
         "hit3": true,
-        "reciprocalRank": 0.5,
-        "rank": 2,
+        "reciprocalRank": 1,
+        "rank": 1,
         "top3": [
-          "dev-notes/inventory-deduction-timing",
+          "order-sales/order-inventory-reservation",
           "dev-notes/concurrency",
-          "dev-notes/batch"
+          "inventory/available-stock"
         ]
       },
       {
@@ -1073,12 +1912,12 @@
         ],
         "hit1": false,
         "hit3": false,
-        "reciprocalRank": 0,
-        "rank": null,
+        "reciprocalRank": 0.1,
+        "rank": 10,
         "top3": [
+          "order-sales/order-inventory-reservation",
           "inventory/available-stock",
-          "inventory/safety-stock",
-          "inventory/overview"
+          "inventory/beginning-ending-stock"
         ]
       },
       {
@@ -1096,7 +1935,7 @@
         "top3": [
           "master-data/warehouse-location",
           "master-data/barcode",
-          "wms/overview"
+          "pda/barcode-scan"
         ]
       },
       {
@@ -1126,12 +1965,12 @@
         ],
         "hit1": false,
         "hit3": false,
-        "reciprocalRank": 0,
-        "rank": null,
+        "reciprocalRank": 0.2,
+        "rank": 5,
         "top3": [
-          "integration/retry",
-          "master-data/product-master",
-          "master-data/barcode"
+          "master-data/barcode",
+          "pda/barcode-scan",
+          "master-data/product-master"
         ]
       },
       {
@@ -1141,14 +1980,14 @@
         "expected": [
           "order-sales/partial-cancel"
         ],
-        "hit1": false,
+        "hit1": true,
         "hit3": true,
-        "reciprocalRank": 0.5,
-        "rank": 2,
+        "reciprocalRank": 1,
+        "rank": 1,
         "top3": [
-          "master-data/barcode",
           "order-sales/partial-cancel",
-          "integration/external-mall"
+          "order-sales/order-cancel",
+          "order-sales/order-process"
         ]
       },
       {
@@ -1164,8 +2003,8 @@
         "rank": 1,
         "top3": [
           "erp/credit-limit",
-          "erp/purchase-sales",
-          "integration/interface-table"
+          "erp/overview",
+          "settlement-closing/receivables"
         ]
       },
       {
@@ -1183,7 +2022,7 @@
         "top3": [
           "system-boundaries",
           "erp/overview",
-          "scm/overview"
+          "erp/master-data"
         ]
       },
       {
@@ -1193,14 +2032,14 @@
         "expected": [
           "ordering/reorder-quantity"
         ],
-        "hit1": false,
-        "hit3": false,
-        "reciprocalRank": 0.2,
-        "rank": 5,
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
         "top3": [
-          "settlement-closing/tax-invoice",
-          "settlement-closing/platform-fee",
-          "ordering/overview"
+          "ordering/reorder-quantity",
+          "ordering/overview",
+          "ordering/minimum-order-unit"
         ]
       },
       {
@@ -1216,9 +2055,9 @@
         "reciprocalRank": 0.25,
         "rank": 4,
         "top3": [
-          "settlement-closing/sales-settlement",
+          "system-boundaries",
           "order-sales/sales-confirmation",
-          "settlement-closing/tax-invoice"
+          "erp/overview"
         ]
       },
       {
@@ -1231,12 +2070,12 @@
         ],
         "hit1": false,
         "hit3": false,
-        "reciprocalRank": 0.25,
-        "rank": 4,
+        "reciprocalRank": 0.1,
+        "rank": 10,
         "top3": [
           "system-boundaries",
           "intro",
-          "integration/idempotency"
+          "order-sales/order-process"
         ]
       },
       {
@@ -1255,6 +2094,7 @@
         "rank": 1,
         "top3": [
           "ordering/ordering-to-inbound",
+          "wms/inbound",
           "integration/edi"
         ]
       },
@@ -1273,7 +2113,7 @@
         "top3": [
           "ordering/reorder-quantity",
           "ordering/ordering-process",
-          "master-data/unit"
+          "ordering/minimum-order-unit"
         ]
       },
       {
@@ -1338,14 +2178,14 @@
           "integration/interface-table",
           "integration/retry"
         ],
-        "hit1": true,
-        "hit3": true,
-        "reciprocalRank": 1,
-        "rank": 1,
+        "hit1": false,
+        "hit3": false,
+        "reciprocalRank": 0,
+        "rank": null,
         "top3": [
-          "integration/interface-table",
-          "integration/retry",
-          "integration/erp-wms"
+          "dev-notes/status-design",
+          "order-sales/order-status",
+          "master-data/partner-master"
         ]
       },
       {
@@ -1356,14 +2196,14 @@
           "delivery-return/partial-delivery",
           "order-sales/order-status"
         ],
-        "hit1": true,
+        "hit1": false,
         "hit3": true,
-        "reciprocalRank": 1,
-        "rank": 1,
+        "reciprocalRank": 0.5,
+        "rank": 2,
         "top3": [
+          "dev-notes/status-design",
           "order-sales/order-status",
-          "delivery-return/partial-delivery",
-          "dev-notes/status-design"
+          "master-data/partner-master"
         ]
       },
       {
@@ -1380,9 +2220,9 @@
         "reciprocalRank": 1,
         "rank": 1,
         "top3": [
-          "wms/confirmation-cancel",
           "inventory/stock-ledger",
-          "wms/inbound"
+          "inventory/beginning-ending-stock",
+          "master-data/unit"
         ]
       },
       {
@@ -1392,14 +2232,14 @@
         "expected": [
           "integration/payment-gateway"
         ],
-        "hit1": false,
+        "hit1": true,
         "hit3": true,
-        "reciprocalRank": 0.3333333333333333,
-        "rank": 3,
+        "reciprocalRank": 1,
+        "rank": 1,
         "top3": [
-          "integration/retry",
-          "privacy/privacy-policy",
-          "integration/payment-gateway"
+          "integration/payment-gateway",
+          "dev-notes/rag-ai-guide",
+          "settlement-closing/payment-reconciliation"
         ]
       },
       {

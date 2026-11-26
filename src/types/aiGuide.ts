@@ -34,7 +34,7 @@ export interface AskResponse {
   provider: 'gemini' | 'mock';
   finishReason?: string;
   retrieval: {
-    type: 'embedding-static-index' | 'keyword-client-fallback';
+    type: 'hybrid-static-index' | 'embedding-static-index' | 'keyword-client-fallback';
     topK: number;
   };
 }

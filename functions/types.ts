@@ -18,7 +18,7 @@ export interface AnswerSource
   extends Pick<SearchDocReference, 'id' | 'title' | 'path' | 'excerpt' | 'score' | 'chunkIndex'> {}
 
 export interface RetrievalInfo {
-  type: 'embedding-static-index' | 'keyword-client-fallback';
+  type: 'hybrid-static-index' | 'embedding-static-index' | 'keyword-client-fallback';
   topK: number;
 }
 
