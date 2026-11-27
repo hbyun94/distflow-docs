@@ -20,6 +20,11 @@ const group = (label: string, items: Item[]) => ({
 const sidebars: SidebarsConfig = {
   startSidebar: [
     group('개요', ['intro', 'system-boundaries', 'scm/overview']),
+    group('흐름 시나리오', [
+      'scenarios/fulfillment-flow',
+      'scenarios/order-payment-settlement',
+      'scenarios/integration-data-spec',
+    ]),
     group('시스템별 역할', [
       'erp/overview',
       {type: 'ref', id: 'order-sales/oms', label: 'OMS'},
@@ -50,6 +55,9 @@ const sidebars: SidebarsConfig = {
       'order-sales/order-process',
       'order-sales/order-status',
       'order-sales/order-inventory-reservation',
+      'order-sales/order-split',
+      'order-sales/fulfillment-sourcing',
+      'order-sales/combined-shipping',
     ]),
     group('취소', ['order-sales/order-cancel', 'order-sales/partial-cancel']),
     group('판매', ['order-sales/pos', 'order-sales/sales-confirmation']),
@@ -62,6 +70,8 @@ const sidebars: SidebarsConfig = {
       'ordering/purchase-order',
       'ordering/reorder-quantity',
       'ordering/minimum-order-unit',
+      'ordering/lead-time',
+      'ordering/demand-forecast',
       'ordering/ordering-to-inbound',
     ]),
     group('재고', [
@@ -72,6 +82,7 @@ const sidebars: SidebarsConfig = {
       'inventory/beginning-ending-stock',
       'inventory/adjustment',
       'inventory/safety-stock',
+      'inventory/channel-allocation',
       'inventory/stock-closing',
     ]),
   ],
@@ -123,6 +134,7 @@ const sidebars: SidebarsConfig = {
       'settlement-closing/platform-fee',
       'settlement-closing/receivables',
       'settlement-closing/tax-invoice',
+      'settlement-closing/settlement-cycle',
     ]),
     group('마감', ['settlement-closing/daily-closing', 'settlement-closing/monthly-closing']),
     group('ERP 회계', [

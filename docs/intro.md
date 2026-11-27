@@ -112,6 +112,7 @@ flowchart LR
 | 목적 | 추천 순서 |
 | --- | --- |
 | 전체 구조를 먼저 잡고 싶다 | 이 문서 → [시스템 경계](./system-boundaries.md) → [SCM이란](./scm/overview.md) |
+| 한 건을 처음부터 끝까지 따라가 보고 싶다 | [풀필먼트 전체 흐름](./scenarios/fulfillment-flow.md) → [주문·결제·정산 금액 맞추기](./scenarios/order-payment-settlement.md) → [연동 데이터 명세](./scenarios/integration-data-spec.md) |
 | 재고 숫자가 왜 틀리는지 알고 싶다 | [재고 수불부](./inventory/stock-ledger.md) → [가용재고](./inventory/available-stock.md) → [장부재고와 실재고](./inventory/book-stock-vs-actual-stock.md) |
 | 창고 시스템을 만든다 | [WMS 개요](./wms/overview.md) → [입고](./wms/inbound.md) → [출고](./wms/outbound.md) → [PDA 개요](./pda/overview.md) |
 | 시스템 연동을 설계한다 | [연동 개요](./integration/overview.md) → [인터페이스 테이블](./integration/interface-table.md) → [멱등성](./integration/idempotency.md) → [재처리](./integration/retry.md) |
@@ -126,3 +127,4 @@ flowchart LR
 - [SCM이란](./scm/overview.md)
 - [시스템 경계](./system-boundaries.md)
 - [인터페이스 테이블](./integration/interface-table.md)
+- [풀필먼트 전체 흐름](./scenarios/fulfillment-flow.md)

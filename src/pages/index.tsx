@@ -8,7 +8,7 @@ import styles from './index.module.css';
 const topics = [
   {
     title: '시작하기',
-    description: '유통 시스템 전체 흐름, ERP·어드민·OMS·WMS·TMS의 경계, SCM이 무엇을 포함하는지 먼저 잡습니다.',
+    description: '유통 시스템 전체 흐름과 시스템 경계를 잡고, 풀필먼트·금액·연동 메시지를 한 건으로 끝까지 따라갑니다.',
     to: '/docs/intro',
   },
   {
@@ -49,8 +49,10 @@ const topics = [
 ];
 
 const recommendations = [
+  {label: '풀필먼트 전체 흐름', to: '/docs/scenarios/fulfillment-flow'},
+  {label: '주문·결제·정산 금액 맞추기', to: '/docs/scenarios/order-payment-settlement'},
+  {label: '연동 데이터 명세', to: '/docs/scenarios/integration-data-spec'},
   {label: 'SCM이란', to: '/docs/scm/overview'},
-  {label: 'WMS 출고 프로세스', to: '/docs/wms/outbound'},
   {label: '재고 수불부', to: '/docs/inventory/stock-ledger'},
   {label: '재고 차감 타이밍', to: '/docs/dev-notes/inventory-deduction-timing'},
   {label: '상태값 설계', to: '/docs/dev-notes/status-design'},
