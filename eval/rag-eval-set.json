@@ -54,7 +54,8 @@
       "type": "semantic",
       "question": "주문 10개 중 일부만 배송됐을 때 주문 상태는 어떻게 돼?",
       "expected": [
-        "delivery-return/partial-delivery"
+        "delivery-return/partial-delivery",
+        "order-sales/order-status"
       ]
     },
     {

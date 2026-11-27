@@ -1,7 +1,7 @@
 {
-  "evaluatedAt": "2026-11-27T00:16:33.263Z",
-  "vectorIndexGeneratedAt": "2026-11-27T00:16:32.565Z",
-  "chunks": 249,
+  "evaluatedAt": "2026-11-27T08:07:23.615Z",
+  "vectorIndexGeneratedAt": "2026-11-27T08:07:12.379Z",
+  "chunks": 268,
   "settings": {
     "hybrid": {
       "topK": 3,
@@ -25,7 +25,7 @@
     {
       "threshold": 0.56,
       "kept": 40,
-      "rejected": 5
+      "rejected": 4
     },
     {
       "threshold": 0.57,
@@ -84,12 +84,12 @@
     },
     {
       "threshold": 0.68,
-      "kept": 38,
+      "kept": 39,
       "rejected": 8
     },
     {
       "threshold": 0.69,
-      "kept": 38,
+      "kept": 39,
       "rejected": 8
     },
     {
@@ -104,13 +104,13 @@
         "count": 40,
         "recallAt1": 0.9,
         "recallAt3": 1,
-        "mrrAt10": 0.9458333333333332
+        "mrrAt10": 0.95
       },
       "semantic": {
         "count": 24,
         "recallAt1": 0.8333333333333334,
         "recallAt3": 1,
-        "mrrAt10": 0.9097222222222222
+        "mrrAt10": 0.9166666666666666
       },
       "keyword": {
         "count": 16,
@@ -142,15 +142,15 @@
     "keyword": {
       "all": {
         "count": 40,
-        "recallAt1": 0.575,
-        "recallAt3": 0.7,
-        "mrrAt10": 0.6657638888888888
+        "recallAt1": 0.6,
+        "recallAt3": 0.725,
+        "mrrAt10": 0.6865277777777777
       },
       "semantic": {
         "count": 24,
-        "recallAt1": 0.4166666666666667,
-        "recallAt3": 0.5416666666666666,
-        "mrrAt10": 0.5262731481481481
+        "recallAt1": 0.4583333333333333,
+        "recallAt3": 0.5833333333333334,
+        "mrrAt10": 0.5608796296296296
       },
       "keyword": {
         "count": 16,
@@ -185,8 +185,8 @@
       {
         "id": "q43",
         "question": "리액트 useEffect 의존성 배열은 언제 써?",
-        "topScore": 0.5218,
-        "topSource": "dev-notes/api-design",
+        "topScore": 0.5241,
+        "topSource": "dev-notes/status-design",
         "rejected": true,
         "rejectedByOldThreshold": false
       },
@@ -209,7 +209,7 @@
       {
         "id": "q46",
         "question": "영어 회화 공부 방법",
-        "topScore": 0.5486,
+        "topScore": 0.5445,
         "topSource": "dev-notes/rag-ai-guide",
         "rejected": true,
         "rejectedByOldThreshold": false
@@ -217,16 +217,16 @@
       {
         "id": "q47",
         "question": "강아지 산책은 하루에 몇 번?",
-        "topScore": 0.504,
-        "topSource": "ordering/reorder-quantity",
+        "topScore": 0.5091,
+        "topSource": "dev-notes/rag-ai-guide",
         "rejected": true,
         "rejectedByOldThreshold": false
       },
       {
         "id": "q48",
         "question": "노트북 배터리 오래 쓰는 법",
-        "topScore": 0.5565,
-        "topSource": "dev-notes/performance",
+        "topScore": 0.5608,
+        "topSource": "dev-notes/batch",
         "rejected": true,
         "rejectedByOldThreshold": false
       }
@@ -247,10 +247,10 @@
         "rank": 1,
         "top3": [
           "inventory/available-stock",
-          "ordering/reorder-quantity",
-          "order-sales/order-inventory-reservation"
+          "order-sales/order-inventory-reservation",
+          "ordering/reorder-quantity"
         ],
-        "topScore": 0.7873
+        "topScore": 0.7858
       },
       {
         "id": "q02",
@@ -268,7 +268,7 @@
           "wms/outbound",
           "wms/return-process"
         ],
-        "topScore": 0.7928
+        "topScore": 0.792
       },
       {
         "id": "q03",
@@ -321,7 +321,7 @@
           "integration/idempotency",
           "pda/sync-queue"
         ],
-        "topScore": 0.7544
+        "topScore": 0.7551
       },
       {
         "id": "q06",
@@ -346,18 +346,19 @@
         "type": "semantic",
         "question": "주문 10개 중 일부만 배송됐을 때 주문 상태는 어떻게 돼?",
         "expected": [
-          "delivery-return/partial-delivery"
+          "delivery-return/partial-delivery",
+          "order-sales/order-status"
         ],
         "hit1": false,
         "hit3": true,
-        "reciprocalRank": 0.3333333333333333,
-        "rank": 3,
+        "reciprocalRank": 0.5,
+        "rank": 2,
         "top3": [
+          "order-sales/order-process",
           "order-sales/order-status",
-          "order-sales/partial-cancel",
-          "delivery-return/partial-delivery"
+          "order-sales/partial-cancel"
         ],
-        "topScore": 0.7746
+        "topScore": 0.78
       },
       {
         "id": "q08",
@@ -410,7 +411,7 @@
           "inventory/stock-closing",
           "settlement-closing/daily-closing"
         ],
-        "topScore": 0.7659
+        "topScore": 0.7691
       },
       {
         "id": "q11",
@@ -427,7 +428,7 @@
           "settlement-closing/payment-reconciliation",
           "scenarios/order-payment-settlement"
         ],
-        "topScore": 0.7713
+        "topScore": 0.7694
       },
       {
         "id": "q12",
@@ -445,7 +446,7 @@
           "master-data/partner-master",
           "erp/credit-limit"
         ],
-        "topScore": 0.7799
+        "topScore": 0.7788
       },
       {
         "id": "q13",
@@ -478,10 +479,10 @@
         "reciprocalRank": 1,
         "rank": 1,
         "top3": [
-          "order-sales/order-inventory-reservation",
-          "dev-notes/concurrency"
+          "dev-notes/concurrency",
+          "order-sales/order-inventory-reservation"
         ],
-        "topScore": 0.7216
+        "topScore": 0.7223
       },
       {
         "id": "q15",
@@ -551,7 +552,7 @@
           "master-data/barcode",
           "pda/duplicate-scan"
         ],
-        "topScore": 0.7868
+        "topScore": 0.7848
       },
       {
         "id": "q19",
@@ -566,10 +567,9 @@
         "rank": 1,
         "top3": [
           "order-sales/partial-cancel",
-          "delivery-return/refund-process",
           "delivery-return/partial-delivery"
         ],
-        "topScore": 0.7471
+        "topScore": 0.7711
       },
       {
         "id": "q20",
@@ -586,7 +586,7 @@
           "erp/credit-limit",
           "settlement-closing/receivables"
         ],
-        "topScore": 0.7883
+        "topScore": 0.7876
       },
       {
         "id": "q21",
@@ -637,7 +637,8 @@
         "rank": 1,
         "top3": [
           "order-sales/pos",
-          "integration/pos-erp"
+          "integration/pos-erp",
+          "erp/overview"
         ],
         "topScore": 0.7386
       },
@@ -676,8 +677,7 @@
         "rank": 1,
         "top3": [
           "ordering/ordering-to-inbound",
-          "integration/edi",
-          "wms/inbound"
+          "integration/edi"
         ],
         "topScore": 0.6709
       },
@@ -731,7 +731,7 @@
         "rank": 1,
         "top3": [
           "pda/barcode-scan",
-          "integration/edi"
+          "master-data/barcode"
         ],
         "topScore": 0.7311
       },
@@ -766,10 +766,11 @@
         "reciprocalRank": 1,
         "rank": 1,
         "top3": [
+          "integration/retry",
           "integration/interface-table",
-          "integration/retry"
+          "order-sales/order-status"
         ],
-        "topScore": 0.7511
+        "topScore": 0.759
       },
       {
         "id": "q31",
@@ -788,7 +789,7 @@
           "order-sales/order-status",
           "delivery-return/delivery-process"
         ],
-        "topScore": 0.7952
+        "topScore": 0.8036
       },
       {
         "id": "q32",
@@ -807,7 +808,7 @@
           "inventory/stock-ledger",
           "wms/confirmation-cancel"
         ],
-        "topScore": 0.7495
+        "topScore": 0.7491
       },
       {
         "id": "q33",
@@ -823,9 +824,9 @@
         "top3": [
           "integration/payment-gateway",
           "settlement-closing/payment-reconciliation",
-          "wms/confirmation-cancel"
+          "order-sales/order-cancel"
         ],
-        "topScore": 0.7107
+        "topScore": 0.7119
       },
       {
         "id": "q34",
@@ -842,7 +843,7 @@
           "integration/edi",
           "scenarios/integration-data-spec"
         ],
-        "topScore": 0.7868
+        "topScore": 0.8061
       },
       {
         "id": "q35",
@@ -859,7 +860,7 @@
           "settlement-closing/receivables",
           "settlement-closing/settlement-cycle"
         ],
-        "topScore": 0.7309
+        "topScore": 0.7302
       },
       {
         "id": "q36",
@@ -878,7 +879,7 @@
           "dev-notes/batch",
           "integration/interface-table"
         ],
-        "topScore": 0.7483
+        "topScore": 0.7391
       },
       {
         "id": "q37",
@@ -897,7 +898,7 @@
           "dev-notes/concurrency",
           "order-sales/order-inventory-reservation"
         ],
-        "topScore": 0.6788
+        "topScore": 0.6907
       },
       {
         "id": "q38",
@@ -914,7 +915,7 @@
           "settlement-closing/tax-invoice",
           "erp/purchase-sales"
         ],
-        "topScore": 0.751
+        "topScore": 0.753
       },
       {
         "id": "q39",
@@ -968,9 +969,9 @@
         "top3": [
           "inventory/available-stock",
           "ordering/reorder-quantity",
-          "inventory/channel-allocation"
+          "order-sales/order-inventory-reservation"
         ],
-        "topScore": 0.7873
+        "topScore": 0.7858
       },
       {
         "id": "q02",
@@ -987,7 +988,7 @@
           "wms/confirmation-cancel",
           "wms/return-process"
         ],
-        "topScore": 0.7928
+        "topScore": 0.792
       },
       {
         "id": "q03",
@@ -1037,10 +1038,9 @@
         "reciprocalRank": 1,
         "rank": 1,
         "top3": [
-          "integration/idempotency",
-          "pda/duplicate-scan"
+          "integration/idempotency"
         ],
-        "topScore": 0.7544
+        "topScore": 0.7551
       },
       {
         "id": "q06",
@@ -1064,7 +1064,8 @@
         "type": "semantic",
         "question": "주문 10개 중 일부만 배송됐을 때 주문 상태는 어떻게 돼?",
         "expected": [
-          "delivery-return/partial-delivery"
+          "delivery-return/partial-delivery",
+          "order-sales/order-status"
         ],
         "hit1": true,
         "hit3": true,
@@ -1073,7 +1074,7 @@
         "top3": [
           "delivery-return/partial-delivery"
         ],
-        "topScore": 0.7746
+        "topScore": 0.78
       },
       {
         "id": "q08",
@@ -1125,7 +1126,7 @@
           "settlement-closing/monthly-closing",
           "inventory/stock-closing"
         ],
-        "topScore": 0.7659
+        "topScore": 0.7691
       },
       {
         "id": "q11",
@@ -1142,7 +1143,7 @@
           "settlement-closing/payment-reconciliation",
           "scenarios/order-payment-settlement"
         ],
-        "topScore": 0.7713
+        "topScore": 0.7694
       },
       {
         "id": "q12",
@@ -1159,7 +1160,7 @@
           "settlement-closing/receivables",
           "erp/credit-limit"
         ],
-        "topScore": 0.7799
+        "topScore": 0.7788
       },
       {
         "id": "q13",
@@ -1174,8 +1175,7 @@
         "rank": 1,
         "top3": [
           "inventory/stock-ledger",
-          "inventory/book-stock-vs-actual-stock",
-          "inventory/stock-closing"
+          "inventory/book-stock-vs-actual-stock"
         ],
         "topScore": 0.7819
       },
@@ -1194,9 +1194,10 @@
         "rank": 1,
         "top3": [
           "order-sales/order-inventory-reservation",
-          "dev-notes/concurrency"
+          "dev-notes/concurrency",
+          "inventory/available-stock"
         ],
-        "topScore": 0.7216
+        "topScore": 0.7223
       },
       {
         "id": "q15",
@@ -1266,7 +1267,7 @@
           "pda/duplicate-scan",
           "master-data/barcode"
         ],
-        "topScore": 0.7868
+        "topScore": 0.7848
       },
       {
         "id": "q19",
@@ -1283,7 +1284,7 @@
           "order-sales/partial-cancel",
           "delivery-return/partial-delivery"
         ],
-        "topScore": 0.7471
+        "topScore": 0.7711
       },
       {
         "id": "q20",
@@ -1299,7 +1300,7 @@
         "top3": [
           "erp/credit-limit"
         ],
-        "topScore": 0.7883
+        "topScore": 0.7876
       },
       {
         "id": "q21",
@@ -1389,8 +1390,7 @@
         "rank": 1,
         "top3": [
           "ordering/ordering-to-inbound",
-          "integration/edi",
-          "wms/inbound"
+          "integration/edi"
         ],
         "topScore": 0.6709
       },
@@ -1482,7 +1482,7 @@
           "integration/interface-table",
           "integration/retry"
         ],
-        "topScore": 0.7511
+        "topScore": 0.759
       },
       {
         "id": "q31",
@@ -1499,7 +1499,7 @@
         "top3": [
           "delivery-return/partial-delivery"
         ],
-        "topScore": 0.7952
+        "topScore": 0.8036
       },
       {
         "id": "q32",
@@ -1518,7 +1518,7 @@
           "inventory/stock-ledger",
           "wms/confirmation-cancel"
         ],
-        "topScore": 0.7495
+        "topScore": 0.7491
       },
       {
         "id": "q33",
@@ -1532,10 +1532,10 @@
         "reciprocalRank": 0.25,
         "rank": 4,
         "top3": [
-          "wms/confirmation-cancel",
-          "order-sales/order-cancel"
+          "order-sales/order-cancel",
+          "wms/confirmation-cancel"
         ],
-        "topScore": 0.7107
+        "topScore": 0.7119
       },
       {
         "id": "q34",
@@ -1549,10 +1549,9 @@
         "reciprocalRank": 1,
         "rank": 1,
         "top3": [
-          "integration/edi",
-          "scenarios/integration-data-spec"
+          "integration/edi"
         ],
-        "topScore": 0.7868
+        "topScore": 0.8061
       },
       {
         "id": "q35",
@@ -1569,7 +1568,7 @@
           "settlement-closing/receivables",
           "settlement-closing/settlement-cycle"
         ],
-        "topScore": 0.7309
+        "topScore": 0.7302
       },
       {
         "id": "q36",
@@ -1587,7 +1586,7 @@
         "top3": [
           "dev-notes/batch"
         ],
-        "topScore": 0.7483
+        "topScore": 0.7391
       },
       {
         "id": "q37",
@@ -1606,7 +1605,7 @@
           "dev-notes/concurrency",
           "order-sales/order-inventory-reservation"
         ],
-        "topScore": 0.6788
+        "topScore": 0.6907
       },
       {
         "id": "q38",
@@ -1623,7 +1622,7 @@
           "settlement-closing/tax-invoice",
           "delivery-return/return-process"
         ],
-        "topScore": 0.751
+        "topScore": 0.753
       },
       {
         "id": "q39",
@@ -1762,7 +1761,7 @@
         "top3": [
           "integration/external-mall",
           "integration/overview",
-          "integration/erp-wms"
+          "integration/payment-gateway"
         ]
       },
       {
@@ -1770,16 +1769,17 @@
         "type": "semantic",
         "question": "주문 10개 중 일부만 배송됐을 때 주문 상태는 어떻게 돼?",
         "expected": [
-          "delivery-return/partial-delivery"
+          "delivery-return/partial-delivery",
+          "order-sales/order-status"
         ],
-        "hit1": false,
-        "hit3": false,
-        "reciprocalRank": 0.125,
-        "rank": 8,
+        "hit1": true,
+        "hit3": true,
+        "reciprocalRank": 1,
+        "rank": 1,
         "top3": [
           "order-sales/order-status",
-          "order-sales/order-split",
-          "order-sales/order-process"
+          "dev-notes/status-design",
+          "order-sales/order-split"
         ]
       },
       {
@@ -1814,7 +1814,7 @@
         "top3": [
           "delivery-return/exchange-process",
           "integration/oms-wms",
-          "delivery-return/return-management"
+          "order-sales/order-cancel"
         ]
       },
       {
@@ -1877,8 +1877,8 @@
         ],
         "hit1": false,
         "hit3": false,
-        "reciprocalRank": 0.1111111111111111,
-        "rank": 9,
+        "reciprocalRank": 0.1,
+        "rank": 10,
         "top3": [
           "inventory/book-stock-vs-actual-stock",
           "dev-notes/table-design",
@@ -2053,8 +2053,8 @@
         ],
         "hit1": false,
         "hit3": false,
-        "reciprocalRank": 0.2,
-        "rank": 5,
+        "reciprocalRank": 0.16666666666666666,
+        "rank": 6,
         "top3": [
           "system-boundaries",
           "scenarios/integration-data-spec",
@@ -2074,9 +2074,9 @@
         "reciprocalRank": 0,
         "rank": null,
         "top3": [
+          "order-sales/order-split",
           "system-boundaries",
-          "intro",
-          "order-sales/order-split"
+          "intro"
         ]
       },
       {
@@ -2186,7 +2186,7 @@
         "top3": [
           "dev-notes/status-design",
           "order-sales/order-status",
-          "master-data/partner-master"
+          "inventory/available-stock"
         ]
       },
       {
@@ -2204,7 +2204,7 @@
         "top3": [
           "dev-notes/status-design",
           "order-sales/order-status",
-          "master-data/partner-master"
+          "inventory/available-stock"
         ]
       },
       {
@@ -2257,7 +2257,7 @@
         "top3": [
           "integration/edi",
           "ordering/overview",
-          "settlement-closing/tax-invoice"
+          "erp/credit-limit"
         ]
       },
       {
