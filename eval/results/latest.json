@@ -1,7 +1,7 @@
 {
-  "evaluatedAt": "2026-11-26T08:08:04.526Z",
-  "vectorIndexGeneratedAt": "2026-11-26T08:08:03.742Z",
-  "chunks": 219,
+  "evaluatedAt": "2026-11-27T00:16:33.263Z",
+  "vectorIndexGeneratedAt": "2026-11-27T00:16:32.565Z",
+  "chunks": 249,
   "settings": {
     "hybrid": {
       "topK": 3,
@@ -20,12 +20,12 @@
     {
       "threshold": 0.55,
       "kept": 40,
-      "rejected": 5
+      "rejected": 4
     },
     {
       "threshold": 0.56,
       "kept": 40,
-      "rejected": 6
+      "rejected": 5
     },
     {
       "threshold": 0.57,
@@ -104,13 +104,13 @@
         "count": 40,
         "recallAt1": 0.9,
         "recallAt3": 1,
-        "mrrAt10": 0.95
+        "mrrAt10": 0.9458333333333332
       },
       "semantic": {
         "count": 24,
         "recallAt1": 0.8333333333333334,
         "recallAt3": 1,
-        "mrrAt10": 0.9166666666666666
+        "mrrAt10": 0.9097222222222222
       },
       "keyword": {
         "count": 16,
@@ -142,21 +142,21 @@
     "keyword": {
       "all": {
         "count": 40,
-        "recallAt1": 0.625,
-        "recallAt3": 0.725,
-        "mrrAt10": 0.697390873015873
+        "recallAt1": 0.575,
+        "recallAt3": 0.7,
+        "mrrAt10": 0.6657638888888888
       },
       "semantic": {
         "count": 24,
-        "recallAt1": 0.4583333333333333,
-        "recallAt3": 0.5833333333333334,
-        "mrrAt10": 0.5581514550264549
+        "recallAt1": 0.4166666666666667,
+        "recallAt3": 0.5416666666666666,
+        "mrrAt10": 0.5262731481481481
       },
       "keyword": {
         "count": 16,
-        "recallAt1": 0.875,
+        "recallAt1": 0.8125,
         "recallAt3": 0.9375,
-        "mrrAt10": 0.90625
+        "mrrAt10": 0.875
       }
     }
   },
@@ -164,7 +164,7 @@
     "rejected": 8,
     "total": 8,
     "inScopeTopScoreMin": 0.6709,
-    "outOfScopeTopScoreMax": 0.6055,
+    "outOfScopeTopScoreMax": 0.6079,
     "details": [
       {
         "id": "q41",
@@ -177,8 +177,8 @@
       {
         "id": "q42",
         "question": "오늘 서울 날씨 어때?",
-        "topScore": 0.5245,
-        "topSource": "dev-notes/rag-ai-guide",
+        "topScore": 0.5319,
+        "topSource": "ordering/demand-forecast",
         "rejected": true,
         "rejectedByOldThreshold": false
       },
@@ -193,16 +193,16 @@
       {
         "id": "q44",
         "question": "연차 휴가는 며칠이야?",
-        "topScore": 0.548,
-        "topSource": "erp/credit-limit",
+        "topScore": 0.5666,
+        "topSource": "settlement-closing/settlement-cycle",
         "rejected": true,
         "rejectedByOldThreshold": false
       },
       {
         "id": "q45",
         "question": "주식 투자 종목 추천해줘",
-        "topScore": 0.6055,
-        "topSource": "erp/purchase-sales",
+        "topScore": 0.6079,
+        "topSource": "ordering/demand-forecast",
         "rejected": true,
         "rejectedByOldThreshold": false
       },
@@ -247,8 +247,8 @@
         "rank": 1,
         "top3": [
           "inventory/available-stock",
-          "order-sales/order-inventory-reservation",
-          "ordering/reorder-quantity"
+          "ordering/reorder-quantity",
+          "order-sales/order-inventory-reservation"
         ],
         "topScore": 0.7873
       },
@@ -301,8 +301,8 @@
         "rank": 1,
         "top3": [
           "inventory/safety-stock",
-          "ordering/reorder-quantity",
-          "dev-notes/inventory-deduction-timing"
+          "ordering/lead-time",
+          "ordering/reorder-quantity"
         ],
         "topScore": 0.7536
       },
@@ -337,7 +337,7 @@
         "top3": [
           "integration/retry",
           "integration/overview",
-          "integration/idempotency"
+          "scenarios/integration-data-spec"
         ],
         "topScore": 0.7093
       },
@@ -350,12 +350,12 @@
         ],
         "hit1": false,
         "hit3": true,
-        "reciprocalRank": 0.5,
-        "rank": 2,
+        "reciprocalRank": 0.3333333333333333,
+        "rank": 3,
         "top3": [
           "order-sales/order-status",
-          "delivery-return/partial-delivery",
-          "order-sales/partial-cancel"
+          "order-sales/partial-cancel",
+          "delivery-return/partial-delivery"
         ],
         "topScore": 0.7746
       },
@@ -425,7 +425,7 @@
         "rank": 1,
         "top3": [
           "settlement-closing/payment-reconciliation",
-          "integration/payment-gateway"
+          "scenarios/order-payment-settlement"
         ],
         "topScore": 0.7713
       },
@@ -840,7 +840,7 @@
         "rank": 1,
         "top3": [
           "integration/edi",
-          "ordering/overview"
+          "scenarios/integration-data-spec"
         ],
         "topScore": 0.7868
       },
@@ -857,7 +857,7 @@
         "rank": 1,
         "top3": [
           "settlement-closing/receivables",
-          "settlement-closing/purchase-settlement"
+          "settlement-closing/settlement-cycle"
         ],
         "topScore": 0.7309
       },
@@ -968,7 +968,7 @@
         "top3": [
           "inventory/available-stock",
           "ordering/reorder-quantity",
-          "order-sales/order-inventory-reservation"
+          "inventory/channel-allocation"
         ],
         "topScore": 0.7873
       },
@@ -1020,7 +1020,8 @@
         "rank": 1,
         "top3": [
           "inventory/safety-stock",
-          "ordering/reorder-quantity"
+          "ordering/reorder-quantity",
+          "ordering/lead-time"
         ],
         "topScore": 0.7536
       },
@@ -1139,7 +1140,7 @@
         "rank": 1,
         "top3": [
           "settlement-closing/payment-reconciliation",
-          "integration/payment-gateway"
+          "scenarios/order-payment-settlement"
         ],
         "topScore": 0.7713
       },
@@ -1549,7 +1550,7 @@
         "rank": 1,
         "top3": [
           "integration/edi",
-          "ordering/purchase-order"
+          "scenarios/integration-data-spec"
         ],
         "topScore": 0.7868
       },
@@ -1566,7 +1567,7 @@
         "rank": 1,
         "top3": [
           "settlement-closing/receivables",
-          "settlement-closing/purchase-settlement"
+          "settlement-closing/settlement-cycle"
         ],
         "topScore": 0.7309
       },
@@ -1670,13 +1671,13 @@
           "inventory/available-stock"
         ],
         "hit1": false,
-        "hit3": true,
-        "reciprocalRank": 0.3333333333333333,
-        "rank": 3,
+        "hit3": false,
+        "reciprocalRank": 0.25,
+        "rank": 4,
         "top3": [
           "order-sales/order-inventory-reservation",
           "order-sales/order-process",
-          "inventory/available-stock"
+          "inventory/channel-allocation"
         ]
       },
       {
@@ -1692,8 +1693,8 @@
         "rank": null,
         "top3": [
           "master-data/warehouse-location",
-          "wms/outbound",
-          "pda/outbound-scan"
+          "order-sales/fulfillment-sourcing",
+          "wms/outbound"
         ]
       },
       {
@@ -1756,8 +1757,8 @@
         ],
         "hit1": false,
         "hit3": false,
-        "reciprocalRank": 0.125,
-        "rank": 8,
+        "reciprocalRank": 0.1111111111111111,
+        "rank": 9,
         "top3": [
           "integration/external-mall",
           "integration/overview",
@@ -1773,12 +1774,12 @@
         ],
         "hit1": false,
         "hit3": false,
-        "reciprocalRank": 0.14285714285714285,
-        "rank": 7,
+        "reciprocalRank": 0.125,
+        "rank": 8,
         "top3": [
           "order-sales/order-status",
-          "order-sales/order-process",
-          "order-sales/order-inventory-reservation"
+          "order-sales/order-split",
+          "order-sales/order-process"
         ]
       },
       {
@@ -1840,14 +1841,14 @@
         "expected": [
           "settlement-closing/payment-reconciliation"
         ],
-        "hit1": true,
+        "hit1": false,
         "hit3": true,
-        "reciprocalRank": 1,
-        "rank": 1,
+        "reciprocalRank": 0.5,
+        "rank": 2,
         "top3": [
+          "scenarios/order-payment-settlement",
           "settlement-closing/payment-reconciliation",
-          "ordering/minimum-order-unit",
-          "integration/payment-gateway"
+          "order-sales/order-split"
         ]
       },
       {
@@ -1986,8 +1987,8 @@
         "rank": 1,
         "top3": [
           "order-sales/partial-cancel",
-          "order-sales/order-cancel",
-          "order-sales/order-process"
+          "order-sales/order-split",
+          "scenarios/order-payment-settlement"
         ]
       },
       {
@@ -2052,12 +2053,12 @@
         ],
         "hit1": false,
         "hit3": false,
-        "reciprocalRank": 0.25,
-        "rank": 4,
+        "reciprocalRank": 0.2,
+        "rank": 5,
         "top3": [
           "system-boundaries",
-          "order-sales/sales-confirmation",
-          "erp/overview"
+          "scenarios/integration-data-spec",
+          "order-sales/sales-confirmation"
         ]
       },
       {
@@ -2070,12 +2071,12 @@
         ],
         "hit1": false,
         "hit3": false,
-        "reciprocalRank": 0.1,
-        "rank": 10,
+        "reciprocalRank": 0,
+        "rank": null,
         "top3": [
           "system-boundaries",
           "intro",
-          "order-sales/order-process"
+          "order-sales/order-split"
         ]
       },
       {
@@ -2088,14 +2089,14 @@
           "integration/edi",
           "scm/overview"
         ],
-        "hit1": true,
+        "hit1": false,
         "hit3": true,
-        "reciprocalRank": 1,
-        "rank": 1,
+        "reciprocalRank": 0.5,
+        "rank": 2,
         "top3": [
+          "ordering/lead-time",
           "ordering/ordering-to-inbound",
-          "wms/inbound",
-          "integration/edi"
+          "wms/inbound"
         ]
       },
       {
@@ -2131,7 +2132,7 @@
         "top3": [
           "inventory/safety-stock",
           "ordering/reorder-quantity",
-          "wms/inventory-move"
+          "ordering/lead-time"
         ]
       },
       {
@@ -2273,7 +2274,7 @@
         "top3": [
           "settlement-closing/receivables",
           "erp/credit-limit",
-          "master-data/partner-master"
+          "settlement-closing/settlement-cycle"
         ]
       },
       {
