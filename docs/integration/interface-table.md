@@ -70,6 +70,7 @@ CREATE INDEX idx_im_seq   ON interface_messages (seq_group, id);
 | `FAILED` | 처리 실패, 사람 조치 필요 |
 | `RETRY_WAITING` | 재처리 대기, `next_retry_at` 이후 자동 재시도 |
 | `SKIPPED_DUPLICATE` | 중복으로 무시 |
+| `IGNORED` | 운영자가 사유를 남기고 수동 종결한 실패 건 |
 
 ```mermaid
 stateDiagram-v2
@@ -79,6 +80,7 @@ stateDiagram-v2
   state "실패" as FAILED
   state "재처리 대기" as RETRY_WAITING
   state "중복 무시" as SKIPPED_DUPLICATE
+  state "수동 종결" as IGNORED
   [*] --> READY
   READY --> PROCESSING: 워커 선점
   READY --> SKIPPED_DUPLICATE: 중복 수신
@@ -87,8 +89,10 @@ stateDiagram-v2
   PROCESSING --> FAILED: 데이터 오류 또는 최대 재시도 초과
   RETRY_WAITING --> PROCESSING: next_retry_at 경과
   FAILED --> READY: 원인 수정 후 수동 재처리
+  FAILED --> IGNORED: 사유 기록 후 수동 종결
   SUCCESS --> [*]
   SKIPPED_DUPLICATE --> [*]
+  IGNORED --> [*]
 ```
 
 타임아웃, 연결 실패, 상대 503, 선행 기준정보 미도착 같은 일시 오류는 `RETRY_WAITING`으로, 매핑 누락, 필수값 누락, 마감된 기간 같은 데이터·업무 규칙 오류는 바로 `FAILED`로 보냅니다. 데이터 오류를 자동 재시도하면 같은 실패만 반복됩니다.
@@ -123,7 +127,7 @@ SELECT m.id FROM interface_messages m
          SELECT 1 FROM interface_messages p
           WHERE p.seq_group = m.seq_group
             AND p.id < m.id
-            AND p.status NOT IN ('SUCCESS', 'SKIPPED_DUPLICATE'))
+            AND p.status NOT IN ('SUCCESS', 'SKIPPED_DUPLICATE', 'IGNORED'))
  ORDER BY m.id
  LIMIT 200
  FOR UPDATE OF m SKIP LOCKED;
@@ -137,7 +141,7 @@ UPDATE interface_messages
 - 선점 트랜잭션은 짧게 끝내고, 실제 처리는 커밋 후 건별 트랜잭션으로 합니다. 200건을 한 트랜잭션으로 처리하면 1건 오류로 199건이 롤백됩니다.
 - 결과 반영은 `WHERE id = :id AND locked_by = :worker_id` 조건으로 해서, 복구 배치가 이미 회수한 행을 늦게 끝난 워커가 덮어쓰지 않게 합니다.
 - `SKIP LOCKED`가 없는 DB라면 `status = 'READY'` 조건을 건 조건부 UPDATE의 영향 행 수가 1일 때만 처리합니다.
-- `NOT EXISTS` 조건이 `seq_group` 순서를 보장합니다. 같은 그룹에서 더 작은 `id`가 `SUCCESS`나 `SKIPPED_DUPLICATE`가 아니면(`READY`, `PROCESSING`, `RETRY_WAITING`, `FAILED`) 후속 건은 선점하지 않으므로, 그룹별로 가장 오래된 미완료 건만 처리됩니다. 앞선 건이 `FAILED`이면 재처리로 해결될 때까지 후속 건은 대기합니다(무시 처리 시 후속 건 처리 규칙은 [재처리](./retry.md) 참고). `idx_im_seq (seq_group, id)` 인덱스가 이 조건을 받칩니다.
+- `NOT EXISTS` 조건이 `seq_group` 순서를 보장합니다. 같은 그룹에서 더 작은 `id`가 `SUCCESS`, `SKIPPED_DUPLICATE`, `IGNORED`가 아니면(`READY`, `PROCESSING`, `RETRY_WAITING`, `FAILED`) 후속 건은 선점하지 않으므로, 그룹별로 가장 오래된 미완료 건만 처리됩니다. 앞선 건이 `FAILED`이면 재처리로 해결될 때까지 후속 건은 대기합니다(앞선 건을 무시 처리하면 `IGNORED`가 되어 후속 건이 진행됩니다. 규칙은 [재처리](./retry.md) 참고). `idx_im_seq (seq_group, id)` 인덱스가 이 조건을 받칩니다.
 - 같은 그룹의 두 건이 한 번의 선점에 함께 잡히지 않으므로, 한 워커가 앞선 건을 처리하는 동안 다른 워커가 후속 건을 먼저 처리하는 일도 생기지 않습니다.
 
 ## 재처리 방식

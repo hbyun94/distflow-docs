@@ -37,7 +37,7 @@ DistFlow는 이 흐름을 화면 단위가 아니라 **데이터와 상태가 �
 | 📚 **104개 문서 · 업무 흐름 기준 8개 대분류** | 시작하기, 기준정보, 주문·판매, 구매·재고, 물류, 정산·마감, 연동, 개발자노트 |
 | 📐 **설계 자료 규모** | Mermaid 다이어그램 139개, SQL 예시 109개(테이블 DDL 130여 개), 문서 본문 약 1.2MB |
 | 🗂️ **일관된 목차 구조** | 대분류(상단 메뉴) → 중분류(사이드바) → 문서 3단계. 시스템 이름이 아니라 업무 흐름으로 분류 |
-| 🧭 **흐름 시나리오** | 상품 하나·주문 하나를 끝까지 따라가는 문서 3개: 풀필먼트 전체 흐름(단계별 수불·재고 변화), 주문·결제·정산 금액 맞추기, 연동 데이터 명세(메시지 30개) |
+| 🧭 **흐름 시나리오** | 상품 하나·주문 하나를 끝까지 따라가는 문서 3개: 풀필먼트 전체 흐름(단계별 수불·재고 변화), 주문·결제·정산 금액 맞추기, 연동 데이터 명세(메시지 32개) |
 | 🧱 **DB·API까지 내려가는 설명** | 상태 전이도, SQL DDL, API 요청/응답, 검산한 수치 예시, 장애 케이스, 개발 체크리스트 |
 | 🔗 **문서 간 일관된 데이터 모델** | 테이블·컬럼·상태값을 전 문서에서 통일 (`stock_ledger`, `stock_reservations`, `interface_messages`, `po_line_id` 등) |
 | 🤖 **RAG AI Guide** | 임베딩 + 키워드 하이브리드 검색(RRF) → Gemini가 문서 근거로만 답변하고 출처 표시, 무관한 질문은 Gemini 호출 전에 차단 |
@@ -199,7 +199,7 @@ npx wrangler pages dev build
 
 ### 문서 작성 규칙
 
-- 테이블·컬럼·상태값은 기존 문서의 이름을 따릅니다. 예: 상품 `product_id`, 발주 `po_id`/`po_line_id`, 수불부 `stock_ledger`, 연동 메시지 `interface_messages`(READY → PROCESSING → SUCCESS / FAILED → RETRY_WAITING).
+- 테이블·컬럼·상태값은 기존 문서의 이름을 따릅니다. 예: 상품 `product_id`, 발주 `po_id`/`po_line_id`, 수불부 `stock_ledger`, 연동 메시지 `interface_messages`(READY → PROCESSING → SUCCESS / FAILED → RETRY_WAITING, 중복 SKIPPED_DUPLICATE, 수동 종결 IGNORED).
 - Mermaid 라벨에 괄호·슬래시가 있으면 큰따옴표로 감쌉니다. 문법 오류는 빌드가 아니라 화면에서만 드러납니다.
 - 본문에서 `<`, `{` 같은 문자는 인라인 코드로 감쌉니다(MDX 파싱 오류 방지).
 - 수치 예시는 계산이 맞는지 검산합니다.

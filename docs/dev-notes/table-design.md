@@ -134,7 +134,7 @@ API는 테이블을 직접 드러내기보다 업무 행위를 기준으로 만�
 | `outbound_orders` | `outbound_status` | `REQUESTED`, `ALLOCATED`, `PICKING`, `PICKED`, `PACKED`, `CONFIRMED`, `CANCELED` |
 | `shipments` | `delivery_status` | `WAYBILL_CREATED`, `PICKED_UP`, `IN_TRANSIT`, `DELIVERED` |
 | `returns` | `return_status` | `REQUESTED`, `ARRIVED`, `INSPECTED`, `REFUNDED` |
-| `interface_messages` | `status` | `READY`, `PROCESSING`, `SUCCESS`, `FAILED`, `RETRY_WAITING`, `SKIPPED_DUPLICATE` |
+| `interface_messages` | `status` | `READY`, `PROCESSING`, `SUCCESS`, `FAILED`, `RETRY_WAITING`, `SKIPPED_DUPLICATE`, `IGNORED` |
 
 하나의 `status` 이름을 모든 테이블에 재사용하면 의미가 흐려집니다. `CONFIRMED`가 주문 확정인지, 출고 확정인지, 정산 확정인지 분명하지 않기 때문입니다. 그래서 주문에는 `CONFIRMED`를 쓰지 않고 출고확정을 `OUTBOUND_COMPLETED`로 표현하며, `CONFIRMED`는 출고(`outbound_status`)에서만 씁니다.
 

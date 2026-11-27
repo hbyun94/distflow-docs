@@ -21,7 +21,7 @@ sidebar_label: 상태 설계
 | --- | --- | --- |
 | 업무 상태 | 주문이나 출고가 실제 업무상 어디까지 진행됐는지 | 주문 `PAID`, `OUTBOUND_COMPLETED` / 출고 `PICKING`, `CONFIRMED` |
 | 작업 상태 | 작업자가 수행하는 단위 작업의 진행 상태 | `ASSIGNED`, `IN_PROGRESS`, `DONE` |
-| 연동 상태 | 외부 시스템에 데이터가 전송됐는지 | `READY`, `PROCESSING`, `SUCCESS`, `FAILED`, `RETRY_WAITING`, `SKIPPED_DUPLICATE` |
+| 연동 상태 | 외부 시스템에 데이터가 전송됐는지 | `READY`, `PROCESSING`, `SUCCESS`, `FAILED`, `RETRY_WAITING`, `SKIPPED_DUPLICATE`, `IGNORED` |
 
 하나의 `status`에 모든 의미를 넣으면 "출고는 확정됐는데 ERP 전송은 실패" 같은 상황을 표현하기 어렵습니다. 그래서 업무 상태와 연동 상태는 보통 분리합니다.
 
@@ -198,9 +198,9 @@ stateDiagram-v2
 | 배송 | `READY`, `WAYBILL_CREATED`, `PICKED_UP`, `IN_TRANSIT`, `OUT_FOR_DELIVERY`, `DELIVERED` |
 | 반품 | `REQUESTED`, `PICKUP_REQUESTED`, `PICKED_UP`, `ARRIVED`, `INSPECTED`, `APPROVED`, `REFUNDED`, `CLOSED` |
 | 정산 | `DRAFT`, `CALCULATED`, `REVIEWING`, `CONFIRMED`, `SETTLED`, `CANCELED` |
-| 연동 | `READY`, `PROCESSING`, `SUCCESS`, `FAILED`, `RETRY_WAITING`, `SKIPPED_DUPLICATE` |
+| 연동 | `READY`, `PROCESSING`, `SUCCESS`, `FAILED`, `RETRY_WAITING`, `SKIPPED_DUPLICATE`, `IGNORED` |
 
-부분 취소는 주문 헤더 상태가 아니라 라인 수량(`order_lines.canceled_qty`)으로 관리하므로 `PARTIAL_CANCELED` 같은 헤더 상태는 두지 않습니다. 여신 초과 같은 보류도 상태값이 아니라 보류 플래그(`orders.hold_reason`)로 표현합니다. 연동 상태에는 `CANCELED`가 없으며, 상태값과 재처리 규칙은 [인터페이스 테이블](../integration/interface-table.md)을 따릅니다.
+부분 취소는 주문 헤더 상태가 아니라 라인 수량(`order_lines.canceled_qty`)으로 관리하므로 `PARTIALLY_CANCELED` 같은 헤더 상태는 두지 않습니다. 여신 초과 같은 보류도 상태값이 아니라 보류 플래그(`orders.hold_reason`)로 표현합니다. 연동 상태에는 `CANCELED`가 없으며, 상태값과 재처리 규칙은 [인터페이스 테이블](../integration/interface-table.md)을 따릅니다.
 
 ## 예외 상황
 
@@ -234,7 +234,7 @@ stateDiagram-v2
 | `ORDER` | `ORD-1001` | `PAYMENT_WAITING` | `PAY` | `PAID` | `pg-callback` |
 | `OUTBOUND` | `OUT-2001` | `ALLOCATED` | `START_PICKING` | `PICKING` | `worker-17` |
 | `OUTBOUND` | `OUT-2001` | `PACKED` | `CONFIRM` | `CONFIRMED` | `manager-01` |
-| `ORDER` | `ORD-1001` | `OUTBOUND_IN_PROGRESS` | `OUTBOUND_CONFIRMED` | `OUTBOUND_COMPLETED` | `system` |
+| `ORDER` | `ORD-1001` | `OUTBOUND_IN_PROGRESS` | `COMPLETE_OUTBOUND` | `OUTBOUND_COMPLETED` | `system` |
 | `DELIVERY` | `SHP-1001-1` | `OUT_FOR_DELIVERY` | `COMPLETE_DELIVERY` | `DELIVERED` | `courier-api` |
 
 ## 관련 문서 링크
