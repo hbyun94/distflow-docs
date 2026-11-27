@@ -20,6 +20,8 @@ sidebar_label: 배치
 
 업무 상태를 바꾸는 처리는 실시간으로 하고, 그 결과를 모으고 검증하는 처리를 배치로 두는 것이 기본 경계입니다.
 
+이 문서의 SQL 예시는 PostgreSQL 기준입니다(`ON CONFLICT`, `interval`, `now()` 등). 다른 DB에서는 `MERGE`나 `INSERT ... ON DUPLICATE KEY UPDATE`, 날짜 함수로 바꿔 씁니다.
+
 ## 유통 시스템의 주요 배치
 
 | 배치 | 주기 | 입력 | 출력 | 실패 시 영향 |
@@ -52,17 +54,29 @@ flowchart TD
 
 대상 범위는 시작 시점에 고정합니다. 일 수불 집계라면 "`posting_date = 2026-11-25`이고 `id`가 시작 시점 최대값 이하"처럼 경계를 정해 두어야, 처리 중에 들어온 수불 때문에 결과가 실행마다 달라지지 않습니다.
 
+다만 `id` 상한은 완벽한 경계가 아닙니다. 시퀀스 번호는 INSERT 시점에 발급되고 행은 커밋 시점에 보이므로, 발급 순서와 커밋 순서가 다를 수 있습니다. 트랜잭션 A가 `id = 1001`을 받고 아직 커밋하지 않은 사이 트랜잭션 B가 `id = 1002`를 받아 먼저 커밋하면, 배치가 시작 시점 최대값 1002를 상한으로 잡고 읽을 때 1001은 보이지 않습니다. 이후 1001이 커밋되어도 `id > :last_processed_id` 조건 때문에 다음 실행에서도 빠집니다. 대안은 다음과 같습니다.
+
+| 대안 | 방식 | 적합한 경우 |
+| --- | --- | --- |
+| 일자 단위 재집계 | 체크포인트 없이 `posting_date` 하루 전체를 다시 집계해 덮어씀 | 일 수불 집계처럼 결과를 통째로 다시 만들 수 있는 배치 |
+| 안전 지연 | `created_at`이 현재 시각보다 일정 시간(예: 5분, 가장 긴 트랜잭션보다 길게) 이전인 행만 대상으로 삼음 | 체크포인트로 이어서 처리해야 하는 증분 배치 |
+| 처리 표시 | 대상 행에 처리 여부를 기록하고 미처리 행만 조회 | 메시지 재전송처럼 행 단위 상태가 있는 배치 |
+
+일 수불 집계는 아래처럼 일자 단위로 재집계하므로 이 문제가 생기지 않고, `id` 키셋은 대량 이관처럼 대상이 더 이상 늘지 않는 범위에 씁니다.
+
 ## 청크 처리
 
 수십만 건을 한 트랜잭션으로 처리하면 언두 로그가 커지고 잠금이 오래 유지되며, 마지막에 실패하면 전부 롤백됩니다. 1,000건 안팎의 청크로 나눠 커밋합니다.
 
 ```sql
 -- 키셋 방식 청크 조회 (offset 금지)
+-- 증분 처리라면 늦게 커밋된 행을 놓치지 않도록 안전 지연 조건을 함께 둠
 SELECT id, product_id, warehouse_id, movement_type, qty
   FROM stock_ledger
  WHERE posting_date = :target_date
    AND id > :last_processed_id
    AND id <= :upper_bound_id
+   AND created_at < now() - interval '5 minutes'
  ORDER BY id
  LIMIT 1000;
 ```
@@ -85,17 +99,17 @@ SELECT id, product_id, warehouse_id, movement_type, qty
 | 체크포인트 이어서 | 마지막 처리 `id` 이후부터 | 대량 이관, 연동 재전송 |
 | 처리 표시 | 대상 행에 처리 상태 기록 | 예약 만료, 메시지 재시도 |
 
-일 수불 집계는 일자 단위 UPSERT가 가장 단순합니다.
+일 수불 집계는 일자 단위 UPSERT가 가장 단순합니다(PostgreSQL `ON CONFLICT` 예시).
 
 ```sql
 INSERT INTO stock_daily_summaries
-       (summary_date, product_id, warehouse_id, movement_type, quantity, ledger_count)
+       (summary_date, product_id, warehouse_id, movement_type, qty, ledger_count)
 SELECT posting_date, product_id, warehouse_id, movement_type, SUM(qty), COUNT(*)
   FROM stock_ledger
  WHERE posting_date = :target_date
  GROUP BY posting_date, product_id, warehouse_id, movement_type
 ON CONFLICT (summary_date, product_id, warehouse_id, movement_type)
-DO UPDATE SET quantity = EXCLUDED.quantity,
+DO UPDATE SET qty = EXCLUDED.qty,
               ledger_count = EXCLUDED.ledger_count;
 ```
 
@@ -166,12 +180,14 @@ CREATE TABLE batch_locks (
 | 같은 배치가 두 번 실행되어 집계 2배 | 다중 인스턴스 스케줄 | 실행 락, UPSERT 방식 |
 | 재실행 시 이미 처리한 메시지 재전송 | 체크포인트 없음 | 처리 상태 표시, 멱등키 |
 | 자정 직후 배치가 전일 수불 누락 | 지연 동기화 수불 | 재집계 대상 표시, 마감 전 재실행 |
+| 키셋 체크포인트 이후 늦게 커밋된 수불 누락 | 시퀀스 발급 순서와 커밋 순서 차이 | `posting_date` 단위 재집계, `created_at` 안전 지연 |
 | 배치가 조용히 실패 | 실행 이력·알림 없음 | 실행 이력 테이블, 미완료 감시 알림 |
 
 ## 개발 체크리스트
 
 - [ ] 대상 범위를 시작 시점에 고정하는가
 - [ ] 청크 단위로 커밋하고 키셋 방식으로 조회하는가
+- [ ] `id` 키셋 증분 처리에서 늦게 커밋된 행을 놓치지 않는가(재집계 또는 안전 지연)
 - [ ] 같은 파라미터로 다시 실행해도 결과가 같은가
 - [ ] 실행 락과 락 만료·하트비트가 있는가
 - [ ] 실행 이력과 실패 건 목록이 남고, 실패 시 알림이 가는가

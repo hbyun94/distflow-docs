@@ -107,6 +107,7 @@ CREATE TABLE sales_settlement_lines (
   discount_amount DECIMAL(18, 0) NOT NULL,  -- 판매자 부담 할인
   net_amount DECIMAL(18, 0) NOT NULL,       -- 순매출(부가세 포함)
   tax_type VARCHAR(10) NOT NULL,            -- TAXABLE / EXEMPT / ZERO
+  evidence_type VARCHAR(20) NOT NULL,       -- TAX_INVOICE / CARD / CASH_RECEIPT / OTHER(증빙 유형)
   biz_date DATE NOT NULL,                   -- 매출 인식 기준일
   origin_period CHAR(7) NULL,               -- 원 출고월
   created_at TIMESTAMP NOT NULL,
@@ -116,6 +117,8 @@ CREATE TABLE sales_settlement_lines (
 ```
 
 `net_amount` 는 부가세 포함 금액으로 저장하고, 공급가액·세액은 세금계산서 단계에서 합계 기준으로 나눕니다. 라인마다 세액을 나눠 저장하면 합계 시 원 단위 차이가 생깁니다. 자세한 내용은 [세금계산서](./tax-invoice.md)를 참고합니다.
+
+정산 라인에는 증빙 유형(`evidence_type`: 세금계산서, 신용카드, 현금영수증, 기타)을 함께 둡니다. 부가세 신고서는 매출을 증빙 유형별로 나눠 적으므로, 라인을 증빙 유형별로 합계하면 세금계산서 발급 합계, 카드·현금영수증 승인 합계, 외부몰 판매처럼 별도 증빙이 없는 기타 매출과 각각 대사할 수 있습니다. 외부몰 판매분의 증빙 구분은 결제수단 정보가 정산 데이터로 넘어오는지에 따라 달라지므로 채널별로 확인합니다.
 
 ## API 설계
 

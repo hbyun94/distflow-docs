@@ -85,7 +85,7 @@ ITEM-A, WH-01 실사 결과입니다. 실사 기준 시점은 10:00, 카운트 �
 **실사 기준 시점 이후 수불 찾기** — 시점 차이를 걸러냅니다.
 
 ```sql
-select l.location_id, l.movement_type, sum(l.quantity) as qty_after_baseline
+select l.location_id, l.movement_type, sum(l.qty) as qty_after_baseline
   from stock_ledger l
   join stock_count_lines c
     on c.product_id = l.product_id

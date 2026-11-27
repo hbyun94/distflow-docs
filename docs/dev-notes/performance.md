@@ -66,10 +66,29 @@ CREATE TABLE stock_ledger_2026_11 PARTITION OF stock_ledger
 | 효과 | 설명 |
 | --- | --- |
 | 파티션 프루닝 | 기간 조건이 있으면 해당 월 파티션만 읽음 |
-| 마감 월 분리 | 마감된 파티션은 읽기 전용 테이블스페이스·저비용 스토리지로 이동 |
+| 마감 월 분리 | 마감된 파티션은 저비용 스토리지의 테이블스페이스로 이동하고, 쓰기는 권한 회수·트리거로 차단 (PostgreSQL에는 읽기 전용 테이블스페이스 기능이 없음) |
 | 보관 정책 | 법정 보관 기간이 지난 월은 파티션 단위로 분리 보관 |
 
 파티션 키가 기본 키에 포함되어야 하는 제약 때문에 `id` 단독 유니크가 깨질 수 있습니다. 시퀀스로 `id`를 발급하면 실제 중복은 생기지 않지만, `reversal_of_ledger_id`로 원수불을 찾을 때 파티션을 모르면 전 파티션을 탐색합니다. 역분개 기록 시 원수불의 `posting_date`를 함께 알고 있거나, 원문서 키 인덱스로 찾도록 합니다. 조회 API는 기간 조건을 필수로 받습니다.
+
+더 큰 제약은 중복 수불 방지 키입니다. PostgreSQL의 파티션 테이블에서 유니크 인덱스는 파티션 키(`posting_date`)를 반드시 포함해야 하므로, [재고 수불부](../inventory/stock-ledger.md)의 `ux_ledger_dedup`(`source_type, source_id, movement_type, stock_status, location_id, lot_no`)을 그대로 만들 수 없습니다. `posting_date`를 키에 넣으면 같은 라인이 재시도 중 다른 날짜로 기록될 때 중복을 막지 못합니다. 파티셔닝할 때는 중복 방지를 별도 테이블로 옮깁니다.
+
+```sql
+-- 파티셔닝하지 않는 수불 중복 방지 키 테이블 (PostgreSQL)
+CREATE TABLE stock_ledger_dedup_keys (
+  source_type    VARCHAR(30) NOT NULL,
+  source_id      BIGINT      NOT NULL,           -- 원문서 라인 ID
+  movement_type  VARCHAR(30) NOT NULL,
+  stock_status   VARCHAR(20) NOT NULL,
+  location_id    BIGINT      NOT NULL DEFAULT 0, -- NULL 대신 0
+  lot_no         VARCHAR(50) NOT NULL DEFAULT '-',
+  ledger_id      BIGINT      NOT NULL,           -- 기록된 수불 ID
+  posting_date   DATE        NOT NULL,           -- 원수불 파티션 탐색용
+  PRIMARY KEY (source_type, source_id, movement_type, stock_status, location_id, lot_no)
+);
+```
+
+수불 기록 함수는 같은 트랜잭션에서 이 테이블에 먼저 INSERT하고, 유니크 위반이면 이미 기록된 수불로 보고 건너뜁니다. 요청 단위 중복은 [멱등성](../integration/idempotency.md)의 멱등키 테이블로도 막습니다. 키 테이블에 `posting_date`가 있으므로 역분개 시 원수불 파티션을 바로 찾는 용도로도 씁니다.
 
 ### 스냅샷과 집계 테이블
 
@@ -168,6 +187,7 @@ ORM을 쓰면 지연 로딩이 반복문 안에서 조용히 쿼리를 만듭니
 - [ ] 현재고 조회가 수불부 합산이 아니라 스냅샷 조회인가
 - [ ] 수불부 조회 API가 기간 조건을 필수로 받는가
 - [ ] 수불부가 `posting_date` 기준으로 파티셔닝되어 있는가
+- [ ] 파티셔닝 시 수불 중복 방지를 비파티션 키 테이블이나 멱등키 테이블로 옮겼는가
 - [ ] 목록 API의 쿼리 수를 테스트로 검증하는가
 - [ ] 판단에 쓰는 조회가 주 DB를 읽는가
 - [ ] 성능 지표를 p95, p99로 모니터링하는가

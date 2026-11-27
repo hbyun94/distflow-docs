@@ -55,11 +55,23 @@ UPDATE stock_availability
        version      = version + 1
  WHERE product_id   = :product_id
    AND warehouse_id = :warehouse_id
-   AND on_hand_qty - reserved_qty - hold_qty - work_qty >= :qty;
+   AND on_hand_qty - reserved_qty - picking_qty >= :qty;
 -- 영향 행 0: STOCK_INSUFFICIENT
 ```
 
+`stock_availability`는 로케이션·로트·상태 단위인 `stock_snapshots`의 AVAILABLE 행을 상품 × 창고로 합친 집계 테이블이고, OMS 예약은 이 창고 단위로 잡습니다. 보류·불량은 별도 `stock_status` 행이라 공식에서 따로 빼지 않습니다.
+
 가용 5개에 4개 주문 두 건이 동시에 들어오면 첫 UPDATE가 행 잠금을 잡고 예약을 4로 만든 뒤, 두 번째 UPDATE는 잠금이 풀린 후 조건을 다시 평가해 `5 - 4 >= 4`가 거짓이므로 0건이 됩니다. 조건을 애플리케이션에서 계산하면 이 재평가가 일어나지 않습니다.
+
+이 "재평가 후 0건" 동작은 격리수준에 따라 다릅니다.
+
+| DB·격리수준 | 두 번째 UPDATE 결과 | 처리 |
+| --- | --- | --- |
+| PostgreSQL READ COMMITTED | 잠금 해제 후 최신 커밋 행으로 조건 재평가, 0건 | 0건이면 재고 부족 |
+| MySQL InnoDB (READ COMMITTED, 기본 REPEATABLE READ 모두) | UPDATE는 스냅샷이 아닌 최신 커밋 값을 읽는 current read, 0건 | 0건이면 재고 부족 |
+| PostgreSQL REPEATABLE READ 이상 | 동시 갱신된 행이면 직렬화 오류(SQLSTATE 40001) | 트랜잭션 전체 재시도 |
+
+PostgreSQL을 REPEATABLE READ나 SERIALIZABLE로 운영한다면 40001을 재고 부족으로 처리하지 말고 짧은 지연 후 재시도해야 합니다.
 
 ### SELECT FOR UPDATE
 
@@ -70,9 +82,11 @@ SELECT id, on_hand_qty - reserved_qty - picking_qty AS free_qty
   FROM stock_snapshots
  WHERE product_id = :product_id AND warehouse_id = :warehouse_id
    AND stock_status = 'AVAILABLE'
- ORDER BY expiry_date, id
+ ORDER BY expiry_date NULLS LAST, id   -- FEFO, 잠금 순서 고정
    FOR UPDATE;
 ```
+
+유통기한이 없는 행의 정렬 위치는 DB마다 다릅니다. PostgreSQL은 오름차순에서 NULL이 마지막, MySQL은 처음에 옵니다. `NULLS LAST`를 지원하지 않는 MySQL에서는 `ORDER BY expiry_date IS NULL, expiry_date, id`로 같은 순서를 만듭니다. 정렬이 DB마다 달라지면 FEFO 순서뿐 아니라 잠금 순서도 달라집니다.
 
 트랜잭션 안에서 외부 API 호출이나 사용자 입력 대기를 하지 않습니다. `SKIP LOCKED`는 재고 할당에 쓰면 건너뛴 행 때문에 재고 부족으로 오판할 수 있어 작업 큐 소비에만 씁니다.
 
@@ -141,7 +155,7 @@ UPDATE outbound_orders
    AND outbound_status = 'PACKED';
 ```
 
-허용 상태를 WHERE에 넣으면 먼저 커밋한 쪽만 성공하고 나머지는 0건이 됩니다. 작업 중(`PICKING` 이후) 취소는 바로 `CANCELED`로 바꾸지 않고 `CANCEL_REQUESTED`로 전이한 뒤 현장 작업 중단을 확인하고 처리합니다. 전이 규칙 자체는 [상태 설계](./status-design.md)를 따릅니다.
+허용 상태를 WHERE에 넣으면 먼저 커밋한 쪽만 성공하고 나머지는 0건이 됩니다. 작업 중(`PICKING` 이후) 취소는 출고를 바로 `CANCELED`로 바꾸지 않고, 주문을 `CANCEL_REQUESTED`로 둔 채 현장 작업 중단을 확인한 뒤 처리합니다. 전이 규칙 자체는 [상태 설계](./status-design.md)를 따릅니다.
 
 ## PDA 스캔과 멱등성
 

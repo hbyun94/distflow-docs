@@ -56,33 +56,17 @@ sequenceDiagram
 
 API를 쓰더라도 실적은 먼저 `interface_messages`에 적재하고 워커가 보내는 아웃박스 구조로 만듭니다. 확정 트랜잭션에서 ERP를 직접 호출하면 ERP 장애가 창고를 멈춥니다.
 
-## 인터페이스 테이블 DDL
+## 인터페이스 테이블
 
-상태값은 [인터페이스 테이블](./interface-table.md)과 같습니다.
+메시지 테이블은 공통 `interface_messages`를 씁니다. 컬럼·유니크 제약·인덱스의 정식 정의는 [인터페이스 테이블](./interface-table.md)에 한 번만 두고, 이 문서에서는 ERP-WMS 연동에서 쓰는 값만 정리합니다. 재처리 이력은 [재처리](./retry.md)의 `interface_retry_logs`에 남깁니다.
 
-```sql
-CREATE TABLE interface_messages (
-  id               BIGINT PRIMARY KEY,
-  source_system    VARCHAR(30)  NOT NULL,   -- ERP, WMS
-  target_system    VARCHAR(30)  NOT NULL,
-  message_type     VARCHAR(50)  NOT NULL,   -- INBOUND_CONFIRM, OUTBOUND_CONFIRM ...
-  doc_no           VARCHAR(50)  NOT NULL,   -- 원천 문서번호 (inbound_no, outbound_no)
-  doc_line_no      INT          NOT NULL DEFAULT 0, -- 헤더 단위는 0
-  idempotency_key  VARCHAR(100) NOT NULL,   -- INBOUND_CONFIRM:IN-20261125-0007
-  seq_group        VARCHAR(80)  NOT NULL,   -- 순서 보장 단위 (예: 문서번호)
-  payload          JSON         NOT NULL,
-  status           VARCHAR(30)  NOT NULL DEFAULT 'READY',
-  retry_count      INT          NOT NULL DEFAULT 0,
-  next_retry_at    TIMESTAMP    NULL,
-  error_message    VARCHAR(1000) NULL,
-  created_at       TIMESTAMP    NOT NULL,
-  processed_at     TIMESTAMP    NULL,
-  UNIQUE (target_system, message_type, idempotency_key),
-  UNIQUE (target_system, message_type, doc_no, doc_line_no)
-);
-CREATE INDEX idx_im_poll ON interface_messages (status, next_retry_at, id);
-CREATE INDEX idx_im_seq  ON interface_messages (seq_group, id);
-```
+| 컬럼 | ERP-WMS 연동에서의 값 |
+| --- | --- |
+| `source_system`, `target_system` | `ERP`, `WMS` |
+| `message_type` | `INBOUND_CONFIRM`, `OUTBOUND_CONFIRM`, `STOCK_ADJUST` ... |
+| `doc_no`, `doc_line_no` | 원천 문서번호(`inbound_no`, `outbound_no`)와 라인번호, 헤더 단위는 0 |
+| `idempotency_key` | `INBOUND_CONFIRM:IN-20261125-0007` |
+| `seq_group` | 순서 보장 단위, 보통 문서번호 |
 
 문서번호 + 라인번호 유니크로 같은 실적의 이중 적재를 DB에서 막고, 중복 수신은 `SKIPPED_DUPLICATE`로 기록합니다.
 
@@ -137,7 +121,7 @@ CREATE INDEX idx_im_seq  ON interface_messages (seq_group, id);
 
 출고요청 취소가 원 요청보다 먼저 처리되면 취소는 실패하고 원 요청이 살아납니다. 같은 문서의 메시지는 순서를 지켜야 합니다.
 
-- 워커는 `seq_group`별로 가장 오래된 미처리 건만 처리하고, 앞선 건이 `FAILED`이면 후속 건은 대기합니다. 다른 문서끼리는 병렬 처리합니다.
+- 워커는 `seq_group`별로 가장 오래된 미처리 건만 처리하고, 앞선 건이 `FAILED`이면 후속 건은 대기합니다. 다른 문서끼리는 병렬 처리합니다. 선점 SQL은 [인터페이스 테이블](./interface-table.md)을 따릅니다.
 - 상품 마스터보다 출고요청이 먼저 도착하면 `RETRY_WAITING`으로 두고 다시 시도합니다.
 
 ## 연동 실패와 재처리

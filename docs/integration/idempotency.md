@@ -32,7 +32,7 @@ ERP가 WMS 응답을 받지 못하면 같은 출고 요청을 다시 보낼 수 
 
 ## 재고 차감 중복 처리
 
-출고확정 API가 timeout 후 재시도되면 재고 차감이 두 번 일어날 수 있습니다. 확정 문서 id 또는 idempotency key로 이미 생성된 수불을 확인합니다. `stock_ledger`에 `(source_type, source_id, movement_type)` 유니크를 두면 애플리케이션 검사를 통과한 동시 요청도 DB에서 막힙니다.
+출고확정 API가 timeout 후 재시도되면 재고 차감이 두 번 일어날 수 있습니다. 확정 문서 id 또는 idempotency key로 이미 생성된 수불을 확인합니다. DB에서는 [재고 수불부](../inventory/stock-ledger.md)의 `ux_ledger_dedup` 유니크 키(`source_type, source_id, movement_type, stock_status, location_id, lot_no`)가 애플리케이션 검사를 통과한 동시 요청까지 막습니다. 여기서 `source_id`는 문서 헤더가 아니라 **라인 ID**이고, 한 라인을 여러 로케이션·로트에서 피킹할 수 있으므로 위치·로트까지 키에 포함됩니다.
 
 ## 택배사 송장 중복 생성
 
@@ -68,6 +68,17 @@ Idempotency-Key: confirm-OB-001
 
 ## 처리 흐름
 
+멱등키 처리는 키를 언제 커밋하느냐에 따라 두 방식으로 나뉘고, 같은 키의 동시 요청이 어떻게 보이는지도 달라집니다.
+
+| 구분 | A. 키와 업무를 한 트랜잭션 | B. 키를 먼저 별도 트랜잭션으로 커밋 |
+| --- | --- | --- |
+| 적용 | DB 안에서 끝나는 처리 | 외부 API 호출(PG, 택배사)이 끼는 처리 |
+| `IN_PROGRESS` 가시성 | 커밋 전이라 다른 요청에 보이지 않음 | 커밋되어 다른 요청이 조회 가능 |
+| 동시 두 번째 요청 | 같은 키 INSERT가 유니크 인덱스 잠금에서 대기 | 유니크 위반 후 조회해 즉시 409 |
+| 첫 요청 롤백 시 | 키도 함께 사라져 재처리 가능 | 키가 남으므로 정리 절차 필요 |
+
+### A. 같은 트랜잭션
+
 ```mermaid
 sequenceDiagram
   participant C as 호출 측
@@ -77,18 +88,20 @@ sequenceDiagram
   S->>K: INSERT(key, request_hash, IN_PROGRESS)
   alt 신규 키
     S->>S: 업무 처리(같은 트랜잭션)
-    S->>K: 응답 코드·본문 저장, COMPLETED
+    S->>K: 응답 코드·본문 저장, COMPLETED 후 커밋
     S-->>C: 201 결과
   else 기존 키, COMPLETED, 해시 같음
     S-->>C: 저장된 응답 그대로 반환
   else 기존 키, 해시 다름
     S-->>C: 409 IDEMPOTENCY_KEY_REUSED
-  else 기존 키, IN_PROGRESS
-    S-->>C: 409 REQUEST_IN_PROGRESS(잠시 후 재시도)
   end
 ```
 
-키 저장과 업무 처리를 같은 DB 트랜잭션에 묶을 수 있으면 가장 단순합니다. 업무 처리가 롤백되면 키도 사라지므로 재시도가 정상적으로 다시 처리됩니다. 외부 API 호출이 끼어 있어 한 트랜잭션으로 묶을 수 없다면 키를 먼저 `IN_PROGRESS`로 커밋하고, 외부 호출 결과를 받은 뒤 `COMPLETED`로 갱신합니다. 이때 `IN_PROGRESS`에 오래 머문 키는 외부 조회 API로 실제 결과를 확인한 뒤 정리합니다.
+가장 단순한 방식입니다. 업무 처리가 롤백되면 키도 사라지므로 재시도가 정상적으로 다시 처리됩니다. 주의할 점은 첫 요청이 커밋하기 전까지 `IN_PROGRESS` 행이 다른 트랜잭션에 보이지 않는다는 것입니다. 같은 키의 두 번째 요청은 INSERT 시 유니크 인덱스 잠금에서 첫 트랜잭션이 끝날 때까지 **대기**합니다. 첫 요청이 커밋되면 유니크 위반이 나므로 저장된 결과를 조회해 그대로 반환하고, 롤백되면 두 번째 요청의 INSERT가 성공해 처음부터 처리합니다. 따라서 이 방식에서는 `REQUEST_IN_PROGRESS`를 즉시 돌려줄 수 없고, 대기가 길어지지 않도록 트랜잭션을 짧게 유지하고 `lock_timeout`(PostgreSQL 기준)을 둡니다.
+
+### B. 키 선커밋
+
+외부 API 호출이 끼어 있어 한 트랜잭션으로 묶을 수 없다면 키를 먼저 `IN_PROGRESS`로 커밋하고, 외부 호출 결과를 받은 뒤 `COMPLETED`로 갱신합니다. 이때만 다른 요청이 `IN_PROGRESS` 행을 볼 수 있으므로, 같은 키 재요청에 즉시 409 `REQUEST_IN_PROGRESS`(잠시 후 재시도)를 돌려줄 수 있습니다. 대신 서버가 중간에 죽으면 키가 `IN_PROGRESS`로 남습니다. 오래 머문 키는 외부 조회 API로 실제 결과를 확인한 뒤 `COMPLETED`로 보정하거나 지워서 재처리를 허용합니다.
 
 ## DB 설계
 
@@ -126,7 +139,7 @@ DB unique key는 멱등성의 마지막 방어선입니다.
 | 출고 요청 | `source_system`, `external_request_no` |
 | PDA 스캔 | `device_id`, `scan_event_id` |
 | 송장 | `package_id`, `courier_code` |
-| 재고 수불 | `source_type`, `source_id`, `movement_type` |
+| 재고 수불 | `source_type`, `source_id`(라인 ID), `movement_type`, `stock_status`, `location_id`, `lot_no` ([재고 수불부](../inventory/stock-ledger.md)의 `ux_ledger_dedup`) |
 | PG 부분취소 | `pg_code`, `tid`, `cancel_seq` |
 
 ## 처리 로그
@@ -144,7 +157,7 @@ DB unique key는 멱등성의 마지막 방어선입니다.
 | 처음 성공 | 200 또는 201과 생성 결과 반환 |
 | 같은 키 재요청 | 이전 성공 응답 반환 |
 | 같은 키 다른 본문 | 409 충돌 반환 |
-| 처리 중 재요청 | 409 `REQUEST_IN_PROGRESS`, 잠시 후 재시도 안내 |
+| 처리 중 재요청 | 키 선커밋(B) 방식: 409 `REQUEST_IN_PROGRESS`, 잠시 후 재시도 안내. 같은 트랜잭션(A) 방식: 첫 요청 종료까지 대기 후 저장된 결과 반환 |
 | 이전 실패 재요청 | 실패 원인에 따라 재처리 또는 실패 응답 |
 
 검증 오류(400)처럼 몇 번을 다시 보내도 같은 결과인 실패는 키를 `FAILED`로 저장해 같은 응답을 돌려주고, 서버 내부 오류(500)처럼 다시 시도하면 성공할 수 있는 실패는 키를 지워 재처리를 허용합니다.
@@ -157,7 +170,7 @@ DB unique key는 멱등성의 마지막 방어선입니다.
 | 외부 API 성공 후 내부 저장 실패 | 외부 조회 API로 보정 |
 | 요청 본문 변경 | 같은 key로 다른 요청이면 차단 |
 | 오래된 key 재사용 | 보관 기간 정책 필요(최대 재시도 기간보다 길게, 보통 7~30일) |
-| 동시에 같은 키 2건 도착 | 유니크 위반 측은 `REQUEST_IN_PROGRESS` 응답 |
+| 동시에 같은 키 2건 도착 | A 방식은 두 번째 INSERT가 유니크 잠금에서 대기 후 결과 반환, B 방식은 유니크 위반 측이 `REQUEST_IN_PROGRESS` 응답 |
 
 ## 개발 체크리스트
 

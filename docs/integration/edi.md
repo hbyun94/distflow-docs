@@ -6,7 +6,7 @@ sidebar_label: EDI
 
 # EDI
 
-EDI(Electronic Data Interchange)는 기업 간 데이터를 표준 형식으로 주고받는 방식입니다. 발주, 발주응답, 출하 통지(ASN), 세금계산서·청구서 같은 거래 문서를 사람이 다시 입력하지 않고 시스템끼리 교환합니다. 대형 유통사나 제조사와는 API 대신 정해진 파일 또는 메시지 형식으로 데이터를 주고받는 경우가 여전히 많습니다.
+EDI(Electronic Data Interchange)는 기업 간 데이터를 표준 형식으로 주고받는 방식입니다. 발주, 발주응답, 출하 통지(ASN), 상업 청구서 같은 거래 문서를 사람이 다시 입력하지 않고 시스템끼리 교환합니다. 대형 유통사나 제조사와는 API 대신 정해진 파일 또는 메시지 형식으로 데이터를 주고받는 경우가 여전히 많습니다.
 
 | 구분 | EDI | API 연동 | 엑셀·이메일 |
 | --- | --- | --- | --- |
@@ -25,7 +25,7 @@ EDI(Electronic Data Interchange)는 기업 간 데이터를 표준 형식으로 
 | 발주 변경 | `ORDCHG` | 송신 | 발주 수정 이력 |
 | 출하 통지(ASN) | `DESADV` | 수신 | 입고 예정 |
 | 입고 통지 | `RECADV` | 송신 | 입고확정 결과 |
-| 청구서·세금계산서 | `INVOIC` | 수신 | 매입 정산 대상 |
+| 상업 청구서 | `INVOIC` | 수신 | 매입 정산 대상(3-way 매칭) |
 | 기술 수신 확인 | `CONTRL` | 양방향 | 파일·메시지 수신 상태 |
 
 판매자 입장이라면 방향이 반대입니다. 거래처의 `ORDERS`를 받아 판매 주문으로 만들고, `DESADV`와 `INVOIC`를 보냅니다. 같은 모듈이 양방향을 모두 지원하도록 메시지 유형과 방향을 분리해 설계합니다.
@@ -55,7 +55,7 @@ sequenceDiagram
 1. **발주(ORDERS)**: ERP 발주 확정 시 EDI 송신 메시지를 아웃박스로 적재합니다. 거래처가 EDI 대상인지, 어떤 버전 메시지를 쓰는지는 거래처 기준정보로 관리합니다.
 2. **발주응답(ORDRSP)**: 공급사가 수량·납기를 확정하거나 거절합니다. 120개 발주에 100개만 확정되면 발주 라인의 확정 수량을 100으로 두고, 잔량 20의 취소 여부는 구매 담당자가 정합니다.
 3. **ASN(DESADV)**: 출하 정보와 팔레트·박스 단위 라벨(SSCC)을 미리 받아 입고 예정으로 만듭니다. 입고 시 박스 라벨만 스캔해 내용물을 일괄 검수할 수 있습니다([입고 프로세스](../wms/inbound.md)).
-4. **세금계산서·청구서(INVOIC)**: 공급사 청구 금액을 받아 입고 실적과 3-way 매칭(발주·입고·청구)합니다. 세금계산서 자체의 발행·수정 규칙은 [세금계산서](../settlement-closing/tax-invoice.md)를 따릅니다.
+4. **청구서(INVOIC)**: `INVOIC`는 상업 청구서입니다. 공급사 청구 금액을 받아 입고 실적과 3-way 매칭(발주·입고·청구)합니다. `INVOIC`는 세금계산서가 아니며, 한국 전자세금계산서는 국세청 표준 형식으로 EDI와 별도로 발급·전송됩니다. 발행·수정 규칙은 [세금계산서](../settlement-closing/tax-invoice.md)를 따르고, 매입 확정 시 청구서와 세금계산서 금액을 각각 대사합니다.
 
 ## 수량 흐름 예시
 
@@ -89,13 +89,13 @@ VAN(부가가치통신망)은 기업 간 EDI 문서를 중계하는 사업자입
 EDIFACT는 세그먼트(`'` 종료)와 데이터 요소(`+`, `:` 구분)로 구성됩니다.
 
 ```text
-UNB+UNOC:3+8800000000017:14+8800000000024:14+261126:0930+00000123'
+UNB+UNOC:3+8800000000015:14+8800000000022:14+261126:0930+00000123'
 UNH+1+ORDERS:D:96A:UN'
 BGM+220+PO50012+9'
 DTM+137:20261126:102'
 DTM+2:20261128:102'
-NAD+BY+8800000000017::9'
-NAD+SU+8800000000024::9'
+NAD+BY+8800000000015::9'
+NAD+SU+8800000000022::9'
 LIN+1++8801234567893:EN'
 QTY+21:120'
 UNS+S'
@@ -129,7 +129,7 @@ CREATE TABLE edi_files (
   interchange_no    VARCHAR(20)  NOT NULL,   -- UNB 교환 통제번호
   file_name         VARCHAR(200) NOT NULL,
   file_hash         CHAR(64)     NOT NULL,   -- 동일 파일 재수신 검출
-  raw_content       LONGTEXT     NOT NULL,   -- 원문 보관
+  raw_content       TEXT         NOT NULL,   -- 원문 보관(대용량 파일은 오브젝트 스토리지 경로로 대체)
   message_count     INT          NOT NULL,
   status            VARCHAR(20)  NOT NULL,   -- RECEIVED, PARSED, PARTIAL, FAILED, ACKED
   received_at       TIMESTAMP    NOT NULL,
@@ -140,12 +140,16 @@ CREATE TABLE edi_files (
 CREATE TABLE edi_documents (
   id                BIGINT PRIMARY KEY,
   edi_file_id       BIGINT       NOT NULL,
+  partner_id        BIGINT       NOT NULL,   -- 송신 또는 수신 거래처(edi_files.partner_id 복사)
+  direction         VARCHAR(10)  NOT NULL,   -- IN, OUT
   message_type      VARCHAR(10)  NOT NULL,   -- ORDERS, ORDRSP, DESADV, INVOIC
   document_no       VARCHAR(50)  NOT NULL,   -- BGM 문서번호
+  document_date     DATE         NOT NULL,   -- DTM+137 문서 일자
   ref_po_id         BIGINT       NULL,       -- 연결된 발주
   status            VARCHAR(30)  NOT NULL,   -- READY, PROCESSING, SUCCESS, FAILED, RETRY_WAITING
   error_message     VARCHAR(1000) NULL,
-  UNIQUE (message_type, document_no, edi_file_id)
+  UNIQUE (partner_id, message_type, document_no, document_date),  -- 같은 문서가 다른 파일로 재전송돼도 1건
+  INDEX idx_edi_doc_file (edi_file_id)
 );
 ```
 

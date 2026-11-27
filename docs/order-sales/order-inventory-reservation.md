@@ -9,18 +9,20 @@ sidebar_label: 주문 재고 예약
 재고 예약은 주문이 들어온 수량을 특정 주문에 묶어 다른 주문이 사용할 수 없게 하는 처리입니다. 현재고는 출고확정 전까지 줄지 않지만, 예약재고가 늘어나면서 새 주문이 볼 수 있는 가용재고가 줄어듭니다.
 
 ```text
-가용재고 = 현재고 - 예약재고 - 보류재고 - 작업중재고
-현재고 100, 예약 30 → 새 주문이 볼 수 있는 가용재고 70
+가용재고 = 현재고 - 예약재고 - 작업중재고   (AVAILABLE 상태 행 기준)
+현재고 100, 예약 30, 작업중 0 → 새 주문이 볼 수 있는 가용재고 70
 ```
+
+보류(HOLD)·불량(DAMAGED) 재고는 `stock_status`가 다른 별도 행이므로 AVAILABLE 행만 합산하면 자동으로 빠집니다. 공식에서 다시 빼면 이중 차감이 됩니다.
 
 ## 비슷한 개념과의 차이
 
 | 구분 | 시점 | 단위 | 재고 수불 | 소유 |
 | --- | --- | --- | --- | --- |
 | 예약(reservation) | 주문 결제 완료 | 상품 × 창고 수량 | 없음, 가용재고만 감소 | OMS/재고 서비스 |
-| 할당(allocation) | WMS 출고 지시 | 로케이션·로트 지정 | 없음, 작업중재고 증가 | WMS |
-| 출고확정 차감 | 출고확정 | 실제 출고 수량 | `OUTBOUND_CONFIRM` 감소 | WMS |
-| 보류(hold) | 검수 불량, 품질 이슈 | 수량 | 상태 이동 | WMS |
+| 할당(allocation) | WMS 출고 지시 | 로케이션·로트 지정 | 없음, 예약재고 → 작업중재고 이동 | WMS |
+| 출고확정 차감 | 출고확정 | 실제 출고 수량 | `OUTBOUND_CONFIRM` 감소, 작업중재고·현재고 동시 감소 | WMS |
+| 보류(hold) | 검수 불량, 품질 이슈 | 수량 | `stock_status` AVAILABLE → HOLD 행으로 상태 이동 | WMS |
 
 예약은 "이 주문에 줄 재고가 있다"는 약속이고, 할당은 "어느 선반의 어느 로트를 줄지"의 결정입니다. 예약 없이 할당만 하면 주문 시점의 약속을 지킬 수 없고, 예약만 하고 할당을 생략하면 피킹 지시를 만들 수 없습니다.
 
@@ -50,9 +52,11 @@ sequenceDiagram
   STK->>STK: 조건부 UPDATE로 예약재고 증가
   STK-->>OMS: 예약 성공(reservation_id)
   OMS->>WMS: 출고 요청
-  WMS->>WMS: 할당, 피킹, 출고확정
+  WMS->>STK: 할당 실적(로케이션·로트 지정)
+  STK->>STK: 예약재고에서 작업중재고로 수량 이동
+  WMS->>WMS: 피킹, 검수, 출고확정
   WMS->>STK: 출고확정 실적
-  STK->>STK: 현재고 감소, 예약 소진(CONSUMED)
+  STK->>STK: 작업중재고와 현재고 동시 감소, 예약 소진(CONSUMED)
   STK-->>OMS: StockReservationConsumed 이벤트
 ```
 
@@ -87,12 +91,12 @@ UPDATE stock_availability
        version      = version + 1
  WHERE product_id = :product_id
    AND warehouse_id = :warehouse_id
-   AND on_hand_qty - reserved_qty - hold_qty - work_qty >= :qty;
+   AND on_hand_qty - reserved_qty - picking_qty >= :qty;
 -- 영향 행 1: 예약 성공 → 같은 트랜잭션에서 stock_reservations INSERT
 -- 영향 행 0: 가용 부족 → STOCK_INSUFFICIENT
 ```
 
-가용 5개에 4개 주문 두 건이 동시에 들어오면 첫 UPDATE가 행 잠금을 잡고 `reserved_qty`를 4로 만든 뒤, 두 번째 UPDATE는 잠금 해제 후 조건을 다시 평가해 `5 - 4 >= 4`가 거짓이므로 0건이 됩니다.
+가용 5개에 4개 주문 두 건이 동시에 들어오면 첫 UPDATE가 행 잠금을 잡고 `reserved_qty`를 4로 만든 뒤, 두 번째 UPDATE는 잠금 해제 후 조건을 다시 평가해 `5 - 4 >= 4`가 거짓이므로 0건이 됩니다. 이 동작은 READ COMMITTED(MySQL InnoDB는 UPDATE가 최신 커밋 값을 읽는 current read) 전제이며, PostgreSQL의 REPEATABLE READ 이상에서는 0건 대신 직렬화 오류(SQLSTATE 40001)가 나므로 트랜잭션 재시도가 필요합니다. 자세한 내용은 [동시성](../dev-notes/concurrency.md)을 참고합니다.
 
 ### 여러 라인 주문의 교착 방지
 
@@ -140,14 +144,14 @@ UPDATE stock_availability
 CREATE TABLE stock_availability (
   product_id     BIGINT        NOT NULL,
   warehouse_id   BIGINT        NOT NULL,
-  on_hand_qty    DECIMAL(18,3) NOT NULL,             -- 현재고 (stock_snapshots 합계)
-  reserved_qty   DECIMAL(18,3) NOT NULL DEFAULT 0,   -- 예약재고
-  hold_qty       DECIMAL(18,3) NOT NULL DEFAULT 0,   -- 보류재고
-  work_qty       DECIMAL(18,3) NOT NULL DEFAULT 0,   -- 작업중재고
+  on_hand_qty    DECIMAL(18,3) NOT NULL,             -- 현재고 (AVAILABLE 상태 stock_snapshots 합계)
+  reserved_qty   DECIMAL(18,3) NOT NULL DEFAULT 0,   -- 예약재고 (할당 전)
+  picking_qty    DECIMAL(18,3) NOT NULL DEFAULT 0,   -- 작업중재고 (할당 후 출고확정 전)
   version        INT           NOT NULL DEFAULT 0,
   updated_at     TIMESTAMP     NOT NULL,
   PRIMARY KEY (product_id, warehouse_id),
-  CHECK (reserved_qty >= 0)
+  CHECK (reserved_qty >= 0),
+  CHECK (picking_qty >= 0)
 );
 
 CREATE TABLE stock_reservations (
@@ -170,7 +174,7 @@ CREATE INDEX idx_resv_expire ON stock_reservations (reservation_status, expires_
 CREATE INDEX idx_resv_line ON stock_reservations (order_line_id);
 ```
 
-`stock_availability.reserved_qty`는 `stock_reservations`의 잔여 예약 합계와 항상 같아야 합니다. 두 값이 어긋나는 사고(해제 누락, 이중 해제)가 생기므로 매일 대사 배치로 차이를 찾고 보정 이력을 남깁니다.
+`stock_availability`는 로케이션·로트·상태 단위인 `stock_snapshots`의 AVAILABLE 행을 상품 × 창고로 합친 집계 테이블이며, OMS 예약은 이 창고 단위로 잡습니다([재고 개요](../inventory/overview.md)의 2단계 할당). `stock_availability.reserved_qty + picking_qty`는 `stock_reservations`의 잔여 예약(`reserved_qty - released_qty - consumed_qty`) 합계와 항상 같아야 합니다. 두 값이 어긋나는 사고(해제 누락, 이중 해제)가 생기므로 매일 대사 배치로 차이를 찾고 보정 이력을 남깁니다.
 
 ## 예약 해제와 이벤트
 
@@ -179,7 +183,7 @@ CREATE INDEX idx_resv_line ON stock_reservations (order_line_id);
 | `StockReserved` | 예약 성공 | 예약 증가 | 채널 노출 재고 갱신 |
 | `StockReservationReleased` | 취소, 부분 취소, 백오더 해제 | 예약 감소 | 채널 재고 갱신, 백오더 재배분 |
 | `StockReservationExpired` | 만료 배치 | 예약 감소 | 주문 자동 취소 또는 결제 대기 종료 |
-| `StockReservationConsumed` | 출고확정 | 예약 감소, 현재고 감소 | 판매 확정 후보 |
+| `StockReservationConsumed` | 출고확정 | 작업중재고 감소, 현재고 감소 | 판매 확정 후보 |
 
 이벤트는 예약 테이블 변경과 같은 트랜잭션에서 아웃박스 테이블에 기록한 뒤 발행합니다. DB 커밋은 됐는데 이벤트 발행이 실패하면 채널 재고가 갱신되지 않아 초과 판매로 이어지기 때문입니다. 해제 API는 같은 멱등 키로 두 번 호출되어도 한 번만 차감해야 하며, 해제 수량은 잔여 예약 수량을 넘을 수 없습니다.
 
@@ -200,7 +204,8 @@ CREATE INDEX idx_resv_line ON stock_reservations (order_line_id);
 - [ ] 다중 라인 예약 시 잠금 순서가 고정되어 있는가
 - [ ] 임시 예약에 만료 시각과 만료 배치가 있는가
 - [ ] 예약·해제·소진 API가 멱등 키로 중복 처리를 막는가
-- [ ] 예약 합계와 `reserved_qty`를 매일 대사하는가
+- [ ] 할당 시 예약재고를 작업중재고로 이동하고, 출고확정 시 작업중재고와 현재고를 함께 줄이는가(이중 차감 없음)
+- [ ] 잔여 예약 합계와 `reserved_qty + picking_qty`를 매일 대사하는가
 - [ ] 예약 변경 이벤트가 아웃박스로 발행되고 채널 재고 동기화를 트리거하는가
 - [ ] 백오더 배분 우선순위가 설정 가능한가
 

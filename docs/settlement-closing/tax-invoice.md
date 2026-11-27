@@ -29,7 +29,7 @@ sidebar_label: 세금계산서
 | 역발행 | 공급받는자가 요청 | 공급받는자가 작성·요청 → 공급자 승인 시 발급 | 대형 유통사가 다수 공급사의 매입을 일괄 처리 |
 | 위수탁 발행 | 수탁자 | 위탁 판매 시 수탁자가 위탁자 명의로 발급 | 위탁 판매 구조 |
 
-역발행은 공급받는자가 금액을 정해 요청하지만, 공급자가 승인해야 발급이 완료됩니다. 따라서 시스템 상태에 "요청됨"과 "발급됨"을 구분해야 하며, 공급사가 거부하거나 장기간 승인하지 않는 건을 추적해야 합니다.
+역발행은 공급받는자가 금액을 정해 요청하지만, 공급자가 승인해야 발급이 완료됩니다. 따라서 시스템 상태에 "요청됨"과 "발급됨"을 구분해야 하며, 공급사가 거부하거나 장기간 승인하지 않는 건을 추적해야 합니다. 공급자가 끝내 발급하지 않으면 공급받는자가 관할 세무서 확인을 거쳐 발행하는 매입자발행세금계산서 제도가 있으므로, 장기 미승인 건은 이 제도 검토 대상으로 넘깁니다(신청 기한·요건은 세무 확인 필요).
 
 ## 발급 시기
 
@@ -102,6 +102,8 @@ flowchart TD
 | 착오에 의한 이중발급 | 원 작성일자로 음(−)의 세금계산서 |
 | 내국신용장 등 사후 개설 | 영세율 적용을 위한 수정 발급 |
 
+위 표는 대표 사유이며, 전체 사유와 사유별 작성일자 규칙은 국세청 안내를 확인합니다.
+
 시스템 측면에서 중요한 점은 수정세금계산서가 **원 세금계산서 승인번호를 참조**해야 하고, 원 세금계산서를 상태만 바꾸지 말고 새 문서로 생성해야 한다는 것입니다.
 
 ## DB 설계
@@ -118,7 +120,7 @@ CREATE TABLE tax_invoices (
   supply_amount DECIMAL(18, 0) NOT NULL,
   vat_amount DECIMAL(18, 0) NOT NULL,
   total_amount DECIMAL(18, 0) NOT NULL,
-  approval_no VARCHAR(24) NULL,             -- 국세청 승인번호
+  approval_no VARCHAR(24) NULL,             -- 국세청 승인번호, 하이픈 없이 24자리 저장(화면 표시만 8-8-8 하이픈)
   original_invoice_id BIGINT NULL,          -- 수정세금계산서의 원본
   amend_reason_code VARCHAR(20) NULL,       -- RETURN / CANCEL_CONTRACT / PRICE_CHANGE / TYPO / DUPLICATE / LOCAL_LC
   status VARCHAR(20) NOT NULL,              -- DRAFT / REQUESTED / ISSUED / NTS_SENT / NTS_ACCEPTED / NTS_FAILED / REJECTED

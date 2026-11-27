@@ -85,21 +85,23 @@ create table stock_closing_balances (
   warehouse_id     bigint      not null,
   stock_status     varchar(20) not null,         -- AVAILABLE, HOLD, DAMAGED, IN_TRANSIT
   beginning_qty    numeric(18, 3) not null,
-  inbound_qty      numeric(18, 3) not null,      -- 입고·반품입고·이동입고 합
-  outbound_qty     numeric(18, 3) not null,      -- 출고·이동출고·폐기 합 (양수로 저장)
-  adjust_qty       numeric(18, 3) not null,      -- 조정 순증감
+  inbound_qty      numeric(18, 3) not null,      -- INBOUND_CONFIRM·INBOUND_CANCEL·RETURN_INBOUND·TRANSFER_IN 순합
+  outbound_qty     numeric(18, 3) not null,      -- OUTBOUND_CONFIRM·OUTBOUND_CANCEL·TRANSFER_OUT·RETURN_TO_VENDOR 순감소 (양수로 저장)
+  adjust_qty       numeric(18, 3) not null,      -- ADJUST_INCREASE·ADJUST_DECREASE·DISPOSAL 순증감 (stock-ledger.md 집계와 동일)
+  status_move_qty  numeric(18, 3) not null,      -- STATUS_MOVE_OUT·STATUS_MOVE_IN 순증감 (상태별 행에서만 0이 아님)
   closing_qty      numeric(18, 3) not null,      -- 기말재고
   closing_amount   numeric(18, 2),               -- ERP 원가 계산 후 회신값
   last_ledger_id   bigint not null,              -- 스냅샷에 포함된 마지막 수불 id
   created_at       timestamp not null,
   unique (closing_period, product_id, warehouse_id, stock_status),
-  check (closing_qty = beginning_qty + inbound_qty - outbound_qty + adjust_qty)
+  check (closing_qty = beginning_qty + inbound_qty - outbound_qty + adjust_qty + status_move_qty)
 );
 ```
 
 설계 포인트는 다음과 같습니다.
 
-- 기말 수량만이 아니라 기초·입고·출고·조정을 함께 저장해야 보고서를 수불부 재집계 없이 만들 수 있고, check 제약으로 스냅샷 자체의 산술 오류를 막습니다.
+- 기말 수량만이 아니라 기초·입고·출고·조정·상태 이동을 함께 저장해야 보고서를 수불부 재집계 없이 만들 수 있고, check 제약으로 스냅샷 자체의 산술 오류를 막습니다.
+- 열 분류는 [재고 수불부](./stock-ledger.md)의 집계 쿼리와 맞춥니다. 폐기(`DISPOSAL`)는 출고가 아니라 `adjust_qty`에 넣고, 취소 유형은 원거래와 같은 열에 넣습니다. 스냅샷이 상태 단위라 정상 → 보류 같은 `STATUS_MOVE_*`는 행마다 0이 아니므로 `status_move_qty`로 따로 두고, 창고 합계에서는 상쇄됩니다. 같은 창고·상태 안의 `MOVE_*`는 합계 0이라 열을 두지 않습니다.
 - 스냅샷 키는 창고·상태 단위로 둡니다. 로케이션·로트까지 마감하면 행 수가 지나치게 많아지고, 로케이션 이동은 회계상 의미가 없습니다. 로트 단위 추적이 규제상 필요한 품목만 별도 스냅샷을 둡니다.
 - `last_ledger_id`는 스냅샷이 어떤 수불까지 포함했는지 기록합니다. 기간 판단은 `posting_date`로 하지만, 재계산 시 경계를 검증하는 데 사용합니다.
 
@@ -129,12 +131,15 @@ select status
 | 당기 보정 (기본) | 열린 기간 `posting_date`로 보정 수불 생성, 원 발생일은 `occurred_at`과 참조 문서로 보관 | 마감 수치 불변, 단순 | 전기 보고서는 오류를 포함한 채 유지 |
 | 재오픈 | 재무 승인 후 기간을 `REOPENED`로 바꾸고 정정 후 재마감 | 전기 수치 정확 | 이후 모든 기간 기초·기말 재계산, ERP 원가 재계산 |
 
-예시입니다. 10월 마감 후 10월 15일 입고가 실제 100개가 아닌 90개였음이 11월 5일에 확인되었습니다.
+예시입니다. 10월 마감 후 10월 15일 입고가 실제 100개가 아닌 90개였음이 11월 5일에 확인되었습니다. 입고 수량 오류는 실물 손실이 아니므로 조정(`ADJUST_DECREASE`)이 아니라 원 입고의 부분 취소로 처리합니다([발주에서 입고까지](../ordering/ordering-to-inbound.md)).
 
 ```text
 [당기 보정]
-11월 posting_date로 ADJUST_DECREASE -10 (reason SYS_FIX, 참조 IN-20261015-007)
-10월 기말 100 유지, 11월 기초 100, 11월 수불에 -10 포함
+11월 posting_date로 INBOUND_CANCEL -10
+  reversal_of_ledger_id = 원 INBOUND_CONFIRM +100 수불 id, 참조 IN-20261015-007
+발주 received_qty 누계 100 → 90 역반영 (발주 잔량 다시 계산)
+매입이 이미 확정됐다면 10개분 매입 보정(매입 반품·차감 전표) ERP 전송
+10월 기말 100 유지, 11월 기초 100, 11월 입고 열에 -10 포함
 
 [재오픈]
 10월 REOPENED → 원 입고 역수불 -100, 정정 입고 +90 (posting_date 10월)

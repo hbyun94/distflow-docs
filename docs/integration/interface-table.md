@@ -29,7 +29,7 @@ ERP와 WMS는 처리 속도와 운영 시간이 다를 수 있습니다. ERP가 
 
 ## 공통 메시지 테이블 DDL
 
-업무별로 테이블을 따로 만들면 운영 화면과 재처리 로직이 테이블 수만큼 늘어납니다. 상태 관리 컬럼은 공통 `interface_messages`에 두고, 본문은 `payload`에 담는 구조가 관리하기 쉽습니다. 컬럼 구성은 [ERP-WMS 연동](./erp-wms.md)과 같습니다.
+업무별로 테이블을 따로 만들면 운영 화면과 재처리 로직이 테이블 수만큼 늘어납니다. 상태 관리 컬럼은 공통 `interface_messages`에 두고, 본문은 `payload`에 담는 구조가 관리하기 쉽습니다. `interface_messages`의 정식 DDL은 이 문서 한 곳에서 관리하고, [ERP-WMS 연동](./erp-wms.md)·[테이블 설계](../dev-notes/table-design.md) 등 다른 문서는 이 정의를 참조합니다. 재처리 이력은 [재처리](./retry.md)의 `interface_retry_logs`에 남깁니다.
 
 ```sql
 CREATE TABLE interface_messages (
@@ -114,13 +114,19 @@ COMMIT
 워커를 여러 대 띄우면 같은 행을 두 워커가 동시에 집는 문제가 생깁니다. 선점은 조회와 상태 변경을 한 번에 처리합니다.
 
 ```sql
--- 1) 대상 선점: 다른 워커가 잡은 행은 건너뜀
-SELECT id FROM interface_messages
- WHERE status IN ('READY', 'RETRY_WAITING')
-   AND (next_retry_at IS NULL OR next_retry_at <= NOW())
- ORDER BY id
+-- 1) 대상 선점: 다른 워커가 잡은 행은 건너뜀 (PostgreSQL 기준)
+SELECT m.id FROM interface_messages m
+ WHERE m.status IN ('READY', 'RETRY_WAITING')
+   AND (m.next_retry_at IS NULL OR m.next_retry_at <= NOW())
+   -- 같은 seq_group에 아직 끝나지 않은 앞선 메시지가 있으면 건너뜀
+   AND NOT EXISTS (
+         SELECT 1 FROM interface_messages p
+          WHERE p.seq_group = m.seq_group
+            AND p.id < m.id
+            AND p.status NOT IN ('SUCCESS', 'SKIPPED_DUPLICATE'))
+ ORDER BY m.id
  LIMIT 200
- FOR UPDATE SKIP LOCKED;
+ FOR UPDATE OF m SKIP LOCKED;
 
 -- 2) 같은 트랜잭션에서 PROCESSING 으로 변경 후 커밋
 UPDATE interface_messages
@@ -131,7 +137,8 @@ UPDATE interface_messages
 - 선점 트랜잭션은 짧게 끝내고, 실제 처리는 커밋 후 건별 트랜잭션으로 합니다. 200건을 한 트랜잭션으로 처리하면 1건 오류로 199건이 롤백됩니다.
 - 결과 반영은 `WHERE id = :id AND locked_by = :worker_id` 조건으로 해서, 복구 배치가 이미 회수한 행을 늦게 끝난 워커가 덮어쓰지 않게 합니다.
 - `SKIP LOCKED`가 없는 DB라면 `status = 'READY'` 조건을 건 조건부 UPDATE의 영향 행 수가 1일 때만 처리합니다.
-- `seq_group` 순서가 필요한 메시지는 그룹별로 가장 오래된 미완료 건만 대상으로 삼습니다. 앞선 건이 `FAILED`이면 같은 그룹의 후속 건은 처리하지 않습니다.
+- `NOT EXISTS` 조건이 `seq_group` 순서를 보장합니다. 같은 그룹에서 더 작은 `id`가 `SUCCESS`나 `SKIPPED_DUPLICATE`가 아니면(`READY`, `PROCESSING`, `RETRY_WAITING`, `FAILED`) 후속 건은 선점하지 않으므로, 그룹별로 가장 오래된 미완료 건만 처리됩니다. 앞선 건이 `FAILED`이면 재처리로 해결될 때까지 후속 건은 대기합니다(무시 처리 시 후속 건 처리 규칙은 [재처리](./retry.md) 참고). `idx_im_seq (seq_group, id)` 인덱스가 이 조건을 받칩니다.
+- 같은 그룹의 두 건이 한 번의 선점에 함께 잡히지 않으므로, 한 워커가 앞선 건을 처리하는 동안 다른 워커가 후속 건을 먼저 처리하는 일도 생기지 않습니다.
 
 ## 재처리 방식
 

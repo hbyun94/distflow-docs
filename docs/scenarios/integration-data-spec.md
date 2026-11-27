@@ -14,7 +14,7 @@ sidebar_label: 연동 데이터 명세
 
 | 메시지 | 송신 → 수신 | 트리거 | 방식 | 주기 | 주요 필드 | 멱등키 | 실패 시 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `ITEM_MASTER` | ERP → WMS·OMS | 상품 등록·변경 | IF | 10분, 전체 일 1회 | item_code, barcode, 입수 | `ITEM_MASTER:{item_code}:{version}` | `FAILED`, 후속 메시지 `RETRY_WAITING` |
+| `ITEM_MASTER` | ERP → WMS·OMS | 상품 등록·변경 | IF | 10분, 전체 일 1회 | product_code(ERP 상품 코드, 수신 측이 `product_id`로 매핑), barcode, 입수 | `ITEM_MASTER:{product_code}:{version}` | `FAILED`, 후속 메시지 `RETRY_WAITING` |
 | `DESADV` | 공급사 → ERP | 공급사 출하 | EDI 파일 | 10분 | GTIN, SSCC, qty | 교환 통제번호 + 문서번호 | 문서 단위 `FAILED`, 파일 `PARTIAL` |
 | `INBOUND_PLAN` | ERP → WMS | 발주 확정, ASN 수신 | IF | 10분 | po_line_id, asn_no, 예정 수량 | `INBOUND_PLAN:{inbound_no}` | `asn_no` 중복은 `SKIPPED_DUPLICATE` |
 | `INBOUND_CONFIRM` | WMS → ERP | 입고확정 | IF | 즉시 | po_line_id, goodQty, badQty | `INBOUND_CONFIRM:{inbound_no}` | 입고 유지, 마감 기간이면 `FAILED` |
@@ -31,15 +31,17 @@ sidebar_label: 연동 데이터 명세
 | `OUTBOUND_SHORTAGE` | WMS → OMS | 결품 발견 | 이벤트 | 즉시 | request_no, short_qty | `OUTBOUND_SHORTAGE:{request_no}:{line}` | 운영 큐 |
 | `CANCEL_RESULT` | WMS → OMS | 취소 완료·거부 | 이벤트 | 즉시 | request_no, 결과 | `CANCEL_RESULT:{request_no}:{seq}` | 누락 시 일 대사로 검출 |
 | `OUTBOUND_CONFIRM` | WMS → OMS, ERP | 출고확정 | 이벤트 + IF | 즉시 | order_line_id, shippedQty, 송장 | `OUTBOUND_CONFIRM:{outbound_no}` | 수신처별 행, 출고 유지 |
-| `WAYBILL_ISSUE` | WMS → 택배사 | 패킹 완료 | 동기 API | 즉시 | shipment_no, 중량, 주소 | `WAYBILL:{shipment_no}` | 조회 후 재요청, 대역 채번 전환 |
-| `WAYBILL_CANCEL` | WMS → 택배사 | 집화 전 출고 취소 | 동기 API | 즉시 | courier_code, waybill_no | `WAYBILL_CANCEL:{waybill_no}` | `CANCEL_FAILED`면 박스 회수 작업 |
+| `SHIPMENT_INFO` | WMS → TMS | 패킹 완료, 출고확정 | 이벤트 + IF | 즉시 | outbound_no, 박스 수, 중량, 크기 | `SHIPMENT_INFO:{outbound_no}:{box_no}` | 같은 키로 재전송, 송장 미발급 알림 |
+| `WAYBILL_ISSUE` | TMS → 택배사 | WMS 박스 정보 수신 | 동기 API | 즉시 | shipment_no, 중량, 주소 | `WAYBILL:{shipment_no}` | 조회 후 재요청, 대역 채번 전환 |
+| `WAYBILL_CANCEL` | TMS → 택배사 | 집화 전 출고 취소 | 동기 API | 즉시 | courier_code, waybill_no | `WAYBILL_CANCEL:{waybill_no}` | `CANCEL_FAILED`면 박스 회수 작업 |
 | `WAYBILL_UPLOAD` | OMS → 외부몰 | 출고확정 수신 | API | 즉시 | 상품주문번호, 택배사, 송장 | `WAYBILL_UPLOAD:{external_line_no}` | 발송 기한 2시간 전 알림 |
-| `TRACKING_EVENT` | 택배사 → TMS | 집화·배송 이벤트 | 웹훅 + 폴링 | 수시, 30분 | waybill_no, raw_code, event_at | `{courier}:{waybill_no}:{raw_code}:{event_at}` | 순서값 비교, 미매핑은 `UNMAPPED` |
+| `TRACKING_EVENT` | 택배사 → TMS → OMS | 집화·배송 이벤트 | 웹훅 + 폴링 | 수시, 30분 | waybill_no, raw_code, event_at | `{courier}:{waybill_no}:{raw_code}:{event_at}` | 순서값 비교, 미매핑은 `UNMAPPED` |
 | `RETURN_PICKUP` | TMS → 택배사 | 반품 접수 | 동기 API | 즉시 | 반품번호, 회수지 | `RETURN_PICKUP:{return_no}:{pickup_seq}` | 차수 증가 재접수 |
 | `RETURN_INSPECTION` | WMS → OMS, ERP | 반품 검수·입고확정 | 이벤트 + IF | 즉시 | return_line_id, grade, qty | `RETURN_INSPECTION:{return_no}:{line}` | 환불 보류, 재처리 |
 | `STOCK_ADJUST` | WMS → ERP | 조정·실사 확정 | IF | 즉시 | adjustment_no, reason_code, qty | `STOCK_ADJUST:{adjustment_no}` | 매핑 누락 시 `FAILED` |
 | `STOCK_SYNC` | OMS → 외부몰 | 가용재고 변동 | API | 변동 시 | 상품, 전송 수량 | `{channel_id}:{product_id}` 최신값 | 마지막 값만, 정기 전체 전송 |
-| `SALES_CONFIRM` | OMS → ERP | 매출 인식 시점 도래 | IF | 일 배치 | order_line_id, 금액, 할인 | `SALES_CONFIRM:{order_line_id}:{seq}` | 마감 후 도착분은 당월 귀속 |
+| `SALES_CONFIRM` | OMS → ERP | 출고확정(정책상 배송완료) | IF | 일 배치 | order_line_id, 금액, 할인 | `SALES_CONFIRM:{order_line_id}:{seq}` | 마감 후 도착분은 당월 귀속 |
+| `PURCHASE_CONFIRM` | OMS → ERP | 구매확정·자동확정 수집 | IF | 일 배치 | order_line_id, 확정일 | `PURCHASE_CONFIRM:{order_line_id}` | 정산 대사용, 매출 인식과 무관 |
 | `POS_SALE` | POS → ERP | 판매·취소·반품 | 전문 | 즉시 | 매장, POS, 영업일, 영수증 | `POS_SALE:{store}:{pos}:{date}:{receipt}` | 로컬 큐 후 재전송 |
 | `POS_DAILY_CLOSE` | POS → ERP | 매장 일마감 | 전문 | 일 1회 | 건수, 결제수단별 합계 | `POS_CLOSE:{store}:{date}` | 불일치 시 마감 보류 |
 | `PG_SETTLEMENT` | PG → ERP | 정산 파일 생성 | 파일 | D+1 | tid, 수수료, 지급일 | 파일명 + 해시 | 재수신 무시, [결제 대사](../settlement-closing/payment-reconciliation.md) |
@@ -54,29 +56,38 @@ sequenceDiagram
   participant P as PG사
   participant O as OMS
   participant W as WMS
+  participant T as TMS
   participant C as 택배사
   participant E as ERP
   O->>P: PAYMENT_APPROVE
   O->>W: OUTBOUND_REQUEST
   W-->>O: OUTBOUND_ACCEPTED
-  W->>C: WAYBILL_ISSUE
+  W->>T: SHIPMENT_INFO 박스 정보
+  T->>C: WAYBILL_ISSUE
+  T-->>W: 송장 번호
   W->>O: OUTBOUND_CONFIRM
-  W->>E: OUTBOUND_CONFIRM
-  C->>W: TRACKING_EVENT 집화
-  C->>W: TRACKING_EVENT 배송완료
+  W->>E: OUTBOUND_CONFIRM 수량 실적
+  C->>T: TRACKING_EVENT 집화
+  T->>O: TRACKING_EVENT 집화
+  O->>E: SALES_CONFIRM 출고확정분
+  C->>T: TRACKING_EVENT 배송완료
+  T->>O: TRACKING_EVENT 배송완료
   P->>E: PG_SETTLEMENT
-  O->>E: SALES_CONFIRM
+  O->>E: PURCHASE_CONFIRM 정산 대사용
 ```
 
 | 시각 | 메시지 | 결과 |
 | --- | --- | --- |
 | T+0분 | `PAYMENT_APPROVE` | 결제 `APPROVED`, 주문 `PAID` → `RESERVED` |
 | T+1분 | `OUTBOUND_REQUEST`, `OUTBOUND_ACCEPTED` | 주문 `OUTBOUND_REQUESTED` |
-| T+100분 | `WAYBILL_ISSUE` | 배송 `WAYBILL_CREATED` |
-| T+105분 | `OUTBOUND_CONFIRM` ×2 | 주문 `OUTBOUND_COMPLETED`, ERP 매출 후보 |
+| T+100분 | `SHIPMENT_INFO`, `WAYBILL_ISSUE` | TMS가 송장 발급, 배송 `WAYBILL_CREATED` |
+| T+105분 | `OUTBOUND_CONFIRM` ×2 | 주문 `OUTBOUND_COMPLETED`, ERP 매출 인식 대상 |
 | T+5시간 | `TRACKING_EVENT`(집화) | 주문 `SHIPPING` |
+| T+1일 새벽 | `SALES_CONFIRM` | 전일 출고확정분 일 배치, 매출 확정 |
 | T+1일 | `TRACKING_EVENT`(배송완료), `PG_SETTLEMENT` | 주문 `DELIVERED`, 승인 건 대사 |
-| T+8일 | `SALES_CONFIRM` | 구매확정 기준 매출 확정 |
+| T+8일 | `PURCHASE_CONFIRM` | 구매확정, 정산 대사·정산 확정용 |
+
+매출 인식 기준이 출고확정이면 `SALES_CONFIRM`은 출고확정 다음 일 배치에, 회사 정책상 배송완료 기준이면 배송완료 다음 일 배치에 나갑니다. 구매확정은 매출 인식 시점이 아니라 외부몰 정산 대사와 정산 확정에 쓰는 별도 메시지(`PURCHASE_CONFIRM`)로 분리합니다. 기준 선택은 [판매 확정](../order-sales/sales-confirmation.md)을 참고합니다.
 
 ## 순서 의존성
 

@@ -25,7 +25,7 @@ sequenceDiagram
   participant B as 고객 브라우저
   participant O as OMS
   participant P as PG사
-  O->>O: payments 생성(REQUESTED, 금액 고정)
+  O->>O: payments 생성(READY, 금액 고정)
   B->>P: 결제창 인증
   P-->>B: 인증 토큰
   B->>O: 인증 토큰 전달
@@ -43,16 +43,16 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
-  state "승인 요청" as REQUESTED
+  state "승인 요청" as READY
   state "승인" as APPROVED
   state "부분취소" as PARTIAL_CANCELED
   state "전체취소" as CANCELED
   state "실패" as FAILED
   state "결과 불명" as UNKNOWN
-  [*] --> REQUESTED
-  REQUESTED --> APPROVED: 승인 성공
-  REQUESTED --> FAILED: 승인 거절
-  REQUESTED --> UNKNOWN: 응답 타임아웃
+  [*] --> READY
+  READY --> APPROVED: 승인 성공
+  READY --> FAILED: 승인 거절
+  READY --> UNKNOWN: 응답 타임아웃
   UNKNOWN --> APPROVED: 조회 결과 승인
   UNKNOWN --> FAILED: 조회 결과 없음 또는 망취소 완료
   APPROVED --> PARTIAL_CANCELED: 부분취소
@@ -74,7 +74,7 @@ stateDiagram-v2
 | 승인 성공 후 재고 예약 실패 | 정책에 따라 망취소 또는 백오더 |
 
 - 망취소 가능 시간은 PG마다 다릅니다(대개 승인 후 수십 초~수 분). 이 시간을 넘기면 일반 취소 API로 처리합니다.
-- 망취소 요청도 타임아웃될 수 있으므로 멱등키(`NET_CANCEL:{pg_order_no}`)로 재시도합니다.
+- 망취소 요청도 타임아웃될 수 있으므로 내부 멱등키(`NET_CANCEL:{pg_order_no}`)로 시도를 하나로 묶고, 재시도 전에 거래 조회 API로 이미 취소됐는지 확인합니다.
 - `UNKNOWN` 상태가 일정 시간 이상 남은 건은 배치가 거래 조회 API로 확정합니다. 그래도 남으면 D+1 [결제 대사](../settlement-closing/payment-reconciliation.md)에서 승인·취소 쌍으로 검출됩니다.
 
 ## 취소와 부분취소
@@ -91,14 +91,26 @@ stateDiagram-v2
 
 - 같은 결제에 대한 취소 요청은 `payments` 행을 `SELECT ... FOR UPDATE`로 잠근 뒤 잔액을 계산합니다. 반품 환불과 운영자 수기 환불이 동시에 들어오면 둘 다 잔액 검증을 통과해 초과 환불이 납니다.
 - 멱등키는 `PARTIAL_CANCEL:{payment_id}:{cancel_seq}`입니다. 금액으로 구분하면 같은 금액의 두 번째 부분취소가 중복으로 무시됩니다.
+- 같은 멱등키로 재요청하면 기존 결과를 돌려주는 기능은 일부 PG만 지원합니다. 지원하지 않는 PG는 응답을 못 받은 취소를 그대로 다시 보내면 이중 취소나 오류가 날 수 있으므로, 재시도 전에 거래·취소 조회 API로 반영 여부를 먼저 확인하는 것이 기본입니다.
 - 복합 결제(카드 + 포인트)는 취소 순서를 정합니다. 보통 포인트·쿠폰 같은 내부 수단을 먼저 환원하고 PG 결제를 나중에 취소하거나, 반대로 PG 우선 정책을 씁니다. 어느 쪽이든 고정해야 대사가 됩니다.
 - 부분취소를 지원하지 않는 결제수단(일부 간편결제, 가상계좌 입금 후)은 전체취소 후 재승인하거나 계좌 환불로 처리합니다.
+
+### 카드 승인취소와 매입취소
+
+카드 결제 취소는 PG가 카드사에 매입(청구) 요청을 보내기 전인지 후인지에 따라 성격이 다릅니다. 내부 API는 같은 취소 요청이어도 대사와 고객 안내가 달라지므로 구분해 기록합니다. 매입 시점과 반영 기간은 카드사·PG 계약에 따라 다르므로 확인이 필요합니다.
+
+| 구분 | 승인취소(매입 전) | 매입취소(매입 후) |
+| --- | --- | --- |
+| 시점 | 대개 승인 당일, 매입 요청 전 | 매입 요청 이후(보통 승인 다음 영업일부터) |
+| 고객 카드 반영 | 승인 내역이 취소되어 청구되지 않음, 한도는 대개 즉시~수일 내 복원 | 카드사 처리 후 취소 반영(보통 수 영업일), 결제일이 지났으면 다음 청구에서 차감 또는 환급 |
+| 정산 파일에서의 모습 | 승인과 취소가 매입되지 않아 정산 대상에서 빠짐(또는 같은 날 승인·취소 쌍으로 상계) | 원 거래는 정산되고, 취소가 이후 정산일에 음(−)의 금액 라인으로 차감 |
+| 수수료 | 수수료 미발생이 일반적 | 원 거래 수수료가 발생한 뒤 환급 여부는 계약에 따름 |
 
 ## 웹훅 검증
 
 가상계좌 입금 통지, 비동기 결제 결과는 PG가 웹훅으로 보냅니다. 웹훅 엔드포인트는 외부에 열려 있으므로 받은 내용을 그대로 믿으면 안 됩니다.
 
-1. **서명 검증**: PG가 제공하는 서명 헤더를 공유 비밀키로 HMAC 검증합니다. 검증 실패는 401로 거부하고 기록합니다.
+1. **발신 검증**: PG가 서명을 제공하면 공유 비밀키로 서명을 검증합니다. 파싱·재직렬화한 JSON이 아니라 수신한 원문 바이트 기준으로 계산하고, 서명에 포함된 타임스탬프가 허용 범위(예: 5분)를 벗어나면 재전송 공격으로 보고 거부합니다. 서명을 제공하지 않는 PG는 PG가 공지한 발신 IP 허용목록으로 제한하고, 4단계의 조회 API 재확인을 반드시 거칩니다. 검증 실패는 401로 거부하고 기록합니다.
 2. **원본 저장**: 검증 후 즉시 원문을 `pg_webhook_events`에 저장하고 200을 응답합니다. 업무 처리는 비동기로 합니다. 처리까지 기다리면 PG 타임아웃으로 재전송이 쌓입니다.
 3. **중복 제거**: PG 이벤트 id 유니크로 같은 웹훅의 재전송을 무시합니다.
 4. **금액·상태 재조회**: 웹훅 본문의 금액을 그대로 쓰지 않고, TID로 PG 조회 API를 호출해 최종 상태와 금액을 확인한 뒤 반영합니다.
@@ -116,7 +128,7 @@ CREATE TABLE payments (
   method             VARCHAR(20)   NOT NULL,   -- CARD, VBANK, EASY_PAY
   approved_amount    DECIMAL(18,0) NOT NULL,
   canceled_amount    DECIMAL(18,0) NOT NULL DEFAULT 0,
-  status             VARCHAR(20)   NOT NULL,   -- REQUESTED, APPROVED, PARTIAL_CANCELED, CANCELED, FAILED, UNKNOWN
+  status             VARCHAR(20)   NOT NULL,   -- READY, APPROVED, PARTIAL_CANCELED, CANCELED, FAILED, UNKNOWN
   approved_at        TIMESTAMP     NULL,
   version            INT           NOT NULL DEFAULT 0,
   UNIQUE (pg_code, pg_order_no),
@@ -149,9 +161,9 @@ CREATE TABLE payment_cancels (
 | --- | --- | --- |
 | 이중 결제 | 타임아웃을 실패로 보고 재결제 | `UNKNOWN` 상태, 조회 후 망취소 |
 | 초과 환불 | 동시 취소 요청 | 결제 행 잠금 후 잔액 검증 |
-| 위조 웹훅 | 엔드포인트 노출 | 서명 검증 + PG 조회 API 재확인 |
+| 위조 웹훅 | 엔드포인트 노출 | 서명 검증(미제공 PG는 발신 IP 허용목록) + PG 조회 API 재확인 |
 | 웹훅 미수신 | PG 재전송 한도 초과 | 미입금 가상계좌 주기 조회 |
-| 취소 성공, 내부 저장 실패 | 응답 후 DB 오류 | 같은 멱등키로 재시도 시 PG가 기존 결과 반환, 조회 API로 보정 |
+| 취소 성공, 내부 저장 실패 | 응답 후 DB 오류 | 멱등 재요청을 지원하는 PG면 같은 키로 재시도, 미지원 PG는 거래·취소 조회 API로 반영 여부 확인 후 내부 상태 보정 |
 | 마감 후 환불 | 전월 매출 반품 | 환불은 발생일 기준 처리, 매출 차감 귀속은 [매출 정산](../settlement-closing/sales-settlement.md) 정책 |
 
 ## 개발 체크리스트
@@ -159,7 +171,8 @@ CREATE TABLE payment_cancels (
 - [ ] 승인 금액을 서버에 고정하고 브라우저 값을 쓰지 않는가
 - [ ] 타임아웃을 `UNKNOWN`으로 두고 조회·망취소로 확정하는가
 - [ ] 부분취소 차수 기반 멱등키와 잔액 검증이 있는가
-- [ ] 웹훅 서명 검증, 이벤트 id 중복 제거, PG 재조회를 하는가
+- [ ] 웹훅 서명 검증(원문 바이트·타임스탬프) 또는 IP 허용목록, 이벤트 id 중복 제거, PG 재조회를 하는가
+- [ ] 멱등 재요청 미지원 PG는 재시도 전에 조회 API로 반영 여부를 확인하는가
 - [ ] `canceled_amount`와 취소 내역 합계를 검증하는가
 
 ## 관련 문서

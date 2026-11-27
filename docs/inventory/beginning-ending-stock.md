@@ -67,34 +67,50 @@ ITEM-A, WH-01, 2026년 11월 수불 예시입니다.
 
 **기간 기말재고 계산** — 전기 마감 기말 + 당기 수불
 
+`stock_closing_balances`는 상품·창고·상태(`stock_status`) 단위로 행이 있으므로, 수불부와 바로 조인하면 수불이 상태 행 수만큼 중복 합산됩니다. 마감 잔액과 수불을 각각 상품·창고로 먼저 집계한 뒤 조인합니다.
+
 ```sql
+with beginning as (
+  select product_id, warehouse_id, sum(closing_qty) as beginning_qty
+    from stock_closing_balances
+   where closing_period = '2026-10'
+   group by product_id, warehouse_id
+), movement as (
+  select product_id, warehouse_id, sum(qty) as movement_qty
+    from stock_ledger
+   where posting_date >= date '2026-11-01'
+     and posting_date <  date '2026-12-01'
+   group by product_id, warehouse_id
+)
 select b.product_id, b.warehouse_id,
-       b.closing_qty                         as beginning_qty,
-       coalesce(sum(l.quantity), 0)          as movement_qty,
-       b.closing_qty + coalesce(sum(l.quantity), 0) as ending_qty
-  from stock_closing_balances b
-  left join stock_ledger l
-         on l.product_id = b.product_id
-        and l.warehouse_id = b.warehouse_id
-        and l.posting_date >= date '2026-11-01'
-        and l.posting_date <  date '2026-12-01'
- where b.closing_period = '2026-10'
- group by b.product_id, b.warehouse_id, b.closing_qty;
+       b.beginning_qty,
+       coalesce(m.movement_qty, 0)                   as movement_qty,
+       b.beginning_qty + coalesce(m.movement_qty, 0) as ending_qty
+  from beginning b
+  left join movement m
+         on m.product_id = b.product_id
+        and m.warehouse_id = b.warehouse_id;
 ```
 
 10월 마감 이후 처음 생긴 품목은 `stock_closing_balances`에 행이 없으므로, 실제 운영에서는 품목·창고 목록을 `full outer join` 또는 union으로 만들고 기초재고를 0으로 채웁니다.
 
 **현재고 대사** — 마지막 마감 기말 + 이후 수불 = 현재고
 
+이동중(`IN_TRANSIT`) 재고는 기대값(마감 잔액·수불)과 실제값(`stock_snapshots`) 양쪽에서 같은 기준으로 제외합니다. 한쪽에서만 빼면 창고 간 이동이 있을 때마다 차이가 생깁니다. 이동중 재고는 미도착 이동 문서 잔량과 별도로 대사합니다.
+
 ```sql
 with expected as (
   select product_id, warehouse_id, sum(qty) as expected_qty
     from (
       select product_id, warehouse_id, closing_qty as qty
-        from stock_closing_balances where closing_period = '2026-10'
+        from stock_closing_balances
+       where closing_period = '2026-10'
+         and stock_status <> 'IN_TRANSIT'
       union all
-      select product_id, warehouse_id, quantity
-        from stock_ledger where posting_date >= date '2026-11-01'
+      select product_id, warehouse_id, qty
+        from stock_ledger
+       where posting_date >= date '2026-11-01'
+         and stock_status <> 'IN_TRANSIT'
     ) t
    group by product_id, warehouse_id
 ), actual as (
@@ -125,7 +141,7 @@ create table stock_daily_summaries (
   product_id        bigint      not null,
   warehouse_id   bigint      not null,
   movement_type  varchar(40) not null,
-  quantity       numeric(18, 3) not null,   -- 해당 일·유형의 수불 합계
+  qty            numeric(18, 3) not null,   -- 해당 일·유형의 수불 합계
   ledger_count   int not null,
   primary key (summary_date, product_id, warehouse_id, movement_type)
 );

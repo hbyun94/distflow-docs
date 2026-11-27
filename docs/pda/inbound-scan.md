@@ -83,10 +83,10 @@ sequenceDiagram
 | 검증 | 기준 | 결과 |
 | --- | --- | --- |
 | 유통기한 누락 | 유통기한 관리 상품 | 입력 단계 강제 |
-| 잔여 유통기한 부족 | 입고 허용 잔여일(예: 전체 기한의 70% 이상) | 경고 후 관리자 승인 또는 반품 |
+| 잔여 유통기한 부족 | 입고 허용 잔여일(예: 전체 기한의 70% 이상) | 경고 후 보류(`HOLD`)로 등록, 승인 시 정상 입고 또는 반송 |
 | 이미 지난 유통기한 | 오늘 이후가 아님 | 차단, 불량 수량으로만 등록 가능 |
 
-잔여 유통기한 비율은 `(유통기한 - 입고일) / 상품 총 유통기간`으로 계산합니다. 총 유통기간 360일 상품이 입고일 기준 230일 남았다면 약 64%로, 70% 기준에 못 미쳐 경고가 뜹니다.
+잔여 유통기한 비율은 `(유통기한 - 입고일) / 상품 총 유통기간`으로 계산합니다. 총 유통기간 360일 상품이 입고일 기준 230일 남았다면 약 64%로, 70% 기준에 못 미쳐 경고가 뜹니다. 이 수량은 불량(`DAMAGED`)이 아니라 `HOLD`로 등록하고, 승인 또는 반송 처리는 [입고 프로세스](../wms/inbound.md)의 유통기한 미달 기준을 따릅니다.
 
 ## DB 설계
 
@@ -103,8 +103,8 @@ CREATE TABLE inbound_inspections (
   expiry_date           DATE         NULL,
   qty                   DECIMAL(18,3) NOT NULL,      -- 기준단위 환산 후
   qty_source            VARCHAR(20)  NOT NULL,       -- SCAN_COUNT, BOX_UNIT, KEYED
-  quality_status        VARCHAR(20)  NOT NULL,       -- GOOD, DAMAGED
-  defect_reason         VARCHAR(30)  NULL,           -- DAMAGED, EXPIRED, WRONG_ITEM
+  quality_status        VARCHAR(20)  NOT NULL,       -- GOOD, HOLD(잔여 유통기한 미달), DAMAGED
+  defect_reason         VARCHAR(30)  NULL,           -- DAMAGED, EXPIRED, SHORT_SHELF_LIFE, WRONG_ITEM
   worker_id             BIGINT       NOT NULL,
   device_id             VARCHAR(20)  NOT NULL,
   canceled_by_scan_id   VARCHAR(40)  NULL,           -- 스캔 취소 시 취소 이벤트 id

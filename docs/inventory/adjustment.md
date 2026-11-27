@@ -106,7 +106,7 @@ create table stock_adjustments (
   reason_code        varchar(20) not null,             -- CNT_DIFF, DAMAGE ...
   reason_detail      varchar(500),
   source_type        varchar(40),                      -- STOCK_TAKING, CLAIM 등
-  source_id          varchar(80),                      -- 실사 문서 번호 등
+  source_id          varchar(80),                      -- 근거 문서 번호 (실사 문서 등, stock_ledger.source_id와 별개)
   adjustment_status  varchar(20) not null,             -- DRAFT, REQUESTED, APPROVED, POSTED, REJECTED, CANCELED
   total_amount       numeric(18, 2) not null default 0,-- 승인 단계 판단용 절대값 합계
   requested_by       varchar(50),
@@ -132,7 +132,7 @@ create table stock_adjustment_lines (
 );
 ```
 
-반영 시 라인마다 `stock_ledger`에 `ADJUST_INCREASE` 또는 `ADJUST_DECREASE`를 `source_type = 'STOCK_ADJUSTMENT'`, `source_id = adjustment_no`로 기록하고, `stock_snapshots`를 같은 트랜잭션에서 갱신합니다.
+반영 시 라인마다 `stock_ledger`에 `ADJUST_INCREASE` 또는 `ADJUST_DECREASE`를 `source_type = 'STOCK_ADJUSTMENT'`, `source_id = stock_adjustment_lines.id`(BIGINT 라인 ID)로 기록하고, `stock_snapshots`를 같은 트랜잭션에서 갱신합니다.
 
 ## API 설계
 

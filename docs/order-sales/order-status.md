@@ -29,10 +29,12 @@ sidebar_label: 주문 상태
 | 구분 | 대표 상태 | 소유 시스템 | 의미 |
 | --- | --- | --- | --- |
 | 주문 상태 | `PAID`, `RESERVED`, `CANCELED` | OMS | 고객 주문의 업무 단계 |
-| 결제 상태 | `AUTHORIZED`, `CAPTURED`, `REFUNDED` | PG/OMS | 돈의 승인/취소 단계 |
-| 출고 상태 | `PICKING`, `PACKED`, `CONFIRMED` | WMS | 창고 작업 단계 |
+| 결제 상태 | `READY`, `APPROVED`, `PARTIAL_CANCELED`, `CANCELED`, `FAILED`, `UNKNOWN` | PG/OMS | 돈의 승인/취소 단계 |
+| 출고 상태 | `REQUESTED`, `ALLOCATED`, `PICKING`, `PICKED`, `PACKED`, `CONFIRMED`, `CANCELED` | WMS | 창고 작업 단계 |
 | 배송 상태 | `IN_TRANSIT`, `DELIVERED` | TMS/택배사 | 운송 단계 |
-| 정산 상태 | `PENDING`, `CONFIRMED`, `CLOSED` | ERP | 금액 확정 단계 |
+| 정산 상태 | `DRAFT`, `CALCULATED`, `REVIEWING`, `CONFIRMED`, `SETTLED`, `CANCELED` | ERP | 금액 확정 단계 |
+
+결제 상태는 [PG 연동](../integration/payment-gateway.md), 출고 상태는 [WMS 출고 프로세스](../wms/outbound.md), 정산 상태는 [정산 개요](../settlement-closing/settlement.md)를 따릅니다. 피킹·검수 같은 창고 작업 단계는 주문 상태에 넣지 않고 출고 상태로만 표현합니다.
 
 ## 하나의 상태 컬럼에 몰아넣으면 생기는 문제
 
@@ -40,22 +42,43 @@ sidebar_label: 주문 상태
 
 ## 상태 전이 가능/불가능 규칙
 
-상태 전이는 서버에서 검증해야 합니다.
+상태 전이는 서버에서 검증해야 합니다. 아래 표, 상태 전이도, 검증 코드의 `allowedTransitions`는 같은 전이 목록을 표현한 것입니다.
 
 | 현재 상태 | 허용 액션 | 다음 상태 |
 | --- | --- | --- |
 | `RECEIVED` | 결제 대기 전환 | `PAYMENT_WAITING` |
+| `RECEIVED` | 결제 전 취소 | `CANCELED` |
 | `PAYMENT_WAITING` | 결제 완료 | `PAID` |
+| `PAYMENT_WAITING` | 결제 전 취소, 입금 기한 만료 | `CANCELED` |
 | `PAID` | 재고 예약 | `RESERVED` |
+| `PAID` | 취소 요청 | `CANCEL_REQUESTED` |
 | `RESERVED` | 출고 요청 | `OUTBOUND_REQUESTED` |
+| `RESERVED` | 취소 요청 | `CANCEL_REQUESTED` |
 | `OUTBOUND_REQUESTED` | WMS 작업 시작 | `OUTBOUND_IN_PROGRESS` |
-| `OUTBOUND_IN_PROGRESS` | 출고 완료 | `OUTBOUND_COMPLETED` |
-| `OUTBOUND_COMPLETED` | 배송 시작 | `SHIPPING` |
-| `SHIPPING` | 배송 완료 | `DELIVERED` |
-| `OUTBOUND_IN_PROGRESS` | 일부 라인만 출고 | `PARTIALLY_SHIPPED` |
-| `SHIPPING` | 송장 일부만 배송 완료 | `PARTIALLY_DELIVERED` |
+| `OUTBOUND_REQUESTED` | 취소 요청 | `CANCEL_REQUESTED` |
+| `OUTBOUND_IN_PROGRESS` | 출고확정 | `OUTBOUND_COMPLETED` |
+| `OUTBOUND_IN_PROGRESS` | 일부 라인만 출고확정·집화 | `PARTIALLY_SHIPPED` |
+| `OUTBOUND_IN_PROGRESS` | 취소 요청 | `CANCEL_REQUESTED` |
+| `CANCEL_REQUESTED` | 취소 완료(결제 취소·예약 해제 완료) | `CANCELED` |
+| `CANCEL_REQUESTED` | 취소 거부 | 요청 전 상태(`PAID`, `RESERVED`, `OUTBOUND_REQUESTED`, `OUTBOUND_IN_PROGRESS`) |
+| `OUTBOUND_COMPLETED` | 모든 라인 택배 집화 | `SHIPPING` |
+| `OUTBOUND_COMPLETED` | 송장 일부만 집화 | `PARTIALLY_SHIPPED` |
+| `PARTIALLY_SHIPPED` | 남은 라인 집화 | `SHIPPING` |
+| `PARTIALLY_SHIPPED` | 남은 라인 집화 시점에 일부 라인이 이미 배송완료 | `PARTIALLY_DELIVERED` |
+| `SHIPPING` | 모든 라인 배송완료 | `DELIVERED` |
+| `SHIPPING` | 송장 일부만 배송완료 | `PARTIALLY_DELIVERED` |
+| `PARTIALLY_DELIVERED` | 남은 라인 배송완료 | `DELIVERED` |
+| `PARTIALLY_DELIVERED` | 반품 접수 | `RETURN_REQUESTED` |
+| `DELIVERED` | 반품 접수 | `RETURN_REQUESTED` |
+| `RETURN_REQUESTED` | 반품 입고·검수 완료 | `RETURN_COMPLETED` |
+| `RETURN_REQUESTED` | 반품 철회·거부 | 요청 전 상태(`DELIVERED`, `PARTIALLY_DELIVERED`) |
 
-부분 출고·부분 배송 상태는 라인별 수량을 집계해 계산합니다. 집계 규칙은 [부분 배송](../delivery-return/partial-delivery.md)을 참고합니다.
+- 취소는 출고확정(`OUTBOUND_COMPLETED`) 전 상태에서만 접수합니다. 출고 요청 이후 취소는 WMS의 `CANCEL_RESULT`(성공)를 받은 뒤에 예약 해제와 결제 취소를 하고 `CANCELED`로 바꿉니다. 그 전까지는 `CANCEL_REQUESTED`를 유지합니다. 처리 순서는 [주문 취소](./order-cancel.md)를 참고합니다.
+- 취소 거부 시 돌아갈 상태는 `status_history`의 마지막 `from_status`로 판단합니다. WMS가 이미 출고확정해 거부된 경우에는 원래 상태로 되돌린 뒤 출고 결과를 반영하고 반품 절차로 안내합니다.
+- 부분 취소는 헤더 상태가 아니라 라인 수량(`order_lines.canceled_qty`)으로 관리합니다. `PARTIALLY_CANCELED` 같은 헤더 상태는 두지 않고, 헤더는 남은 라인 기준으로 계속 진행합니다. 자세한 내용은 [부분 취소](./partial-cancel.md)를 참고합니다.
+- 부분 출고·부분 배송 상태는 라인별 수량을 집계해 계산합니다. "출고됨"은 택배 집화 기준이며, 집계 규칙은 [부분 배송](../delivery-return/partial-delivery.md)을 참고합니다.
+- 부분 반품도 라인 수량(`order_lines.returned_qty`)으로 관리합니다. 헤더의 `RETURN_REQUESTED`, `RETURN_COMPLETED`는 반품 건의 진행 여부를 뜻하고, 어떤 라인이 몇 개 반품됐는지는 라인 수량으로 봅니다.
+- 교환은 반품과 재출고(새 출고 요청)의 조합으로 처리하며 별도 헤더 상태를 두지 않습니다.
 
 ## 주문 상태 전이도
 
@@ -63,23 +86,37 @@ sidebar_label: 주문 상태
 stateDiagram-v2
   [*] --> RECEIVED
   RECEIVED --> PAYMENT_WAITING
+  RECEIVED --> CANCELED: 결제 전 취소
   PAYMENT_WAITING --> PAID
+  PAYMENT_WAITING --> CANCELED: 입금 기한 만료
   PAID --> RESERVED
   RESERVED --> OUTBOUND_REQUESTED
   OUTBOUND_REQUESTED --> OUTBOUND_IN_PROGRESS
   OUTBOUND_IN_PROGRESS --> OUTBOUND_COMPLETED
-  OUTBOUND_COMPLETED --> SHIPPING
-  SHIPPING --> DELIVERED
-  RECEIVED --> CANCELED
   PAID --> CANCEL_REQUESTED
-  CANCEL_REQUESTED --> CANCELED
-  OUTBOUND_IN_PROGRESS --> PARTIALLY_CANCELED
+  RESERVED --> CANCEL_REQUESTED
+  OUTBOUND_REQUESTED --> CANCEL_REQUESTED
+  OUTBOUND_IN_PROGRESS --> CANCEL_REQUESTED
+  CANCEL_REQUESTED --> CANCELED: 취소 완료
+  CANCEL_REQUESTED --> PAID: 거부 시 복귀
+  CANCEL_REQUESTED --> RESERVED: 거부 시 복귀
+  CANCEL_REQUESTED --> OUTBOUND_REQUESTED: 거부 시 복귀
+  CANCEL_REQUESTED --> OUTBOUND_IN_PROGRESS: 거부 시 복귀
   OUTBOUND_IN_PROGRESS --> PARTIALLY_SHIPPED
+  OUTBOUND_COMPLETED --> PARTIALLY_SHIPPED
+  OUTBOUND_COMPLETED --> SHIPPING
   PARTIALLY_SHIPPED --> SHIPPING
+  PARTIALLY_SHIPPED --> PARTIALLY_DELIVERED
   SHIPPING --> PARTIALLY_DELIVERED
+  SHIPPING --> DELIVERED
   PARTIALLY_DELIVERED --> DELIVERED
   DELIVERED --> RETURN_REQUESTED
+  PARTIALLY_DELIVERED --> RETURN_REQUESTED
   RETURN_REQUESTED --> RETURN_COMPLETED
+  RETURN_REQUESTED --> DELIVERED: 철회 또는 거부
+  RETURN_REQUESTED --> PARTIALLY_DELIVERED: 철회 또는 거부
+  CANCELED --> [*]
+  RETURN_COMPLETED --> [*]
 ```
 
 ## 상태 되돌리기가 어려운 케이스
@@ -93,7 +130,7 @@ stateDiagram-v2
 
 ## 상태 이력 테이블이 필요한 이유
 
-현재 상태만 있으면 "왜 이 상태가 되었는지"를 알 수 없습니다. 상태 이력은 장애 분석, 고객 응대, 운영 책임 추적에 필요합니다.
+현재 상태만 있으면 "왜 이 상태가 되었는지"를 알 수 없습니다. 상태 이력은 장애 분석, 고객 응대, 운영 책임 추적에 필요합니다. 상태 이력은 `status_history` 테이블에 쌓습니다.
 
 | 컬럼 | 설명 |
 | --- | --- |
@@ -111,14 +148,23 @@ stateDiagram-v2
 
 ```ts
 const allowedTransitions = {
+  RECEIVED: ['PAYMENT_WAITING', 'CANCELED'],
+  PAYMENT_WAITING: ['PAID', 'CANCELED'],
   PAID: ['RESERVED', 'CANCEL_REQUESTED'],
   RESERVED: ['OUTBOUND_REQUESTED', 'CANCEL_REQUESTED'],
   OUTBOUND_REQUESTED: ['OUTBOUND_IN_PROGRESS', 'CANCEL_REQUESTED'],
-  OUTBOUND_IN_PROGRESS: ['OUTBOUND_COMPLETED', 'PARTIALLY_CANCELED', 'PARTIALLY_SHIPPED'],
-  PARTIALLY_SHIPPED: ['SHIPPING'],
+  OUTBOUND_IN_PROGRESS: ['OUTBOUND_COMPLETED', 'PARTIALLY_SHIPPED', 'CANCEL_REQUESTED'],
+  // 거부 시 복귀 대상은 status_history의 마지막 from_status와 일치해야 함
+  CANCEL_REQUESTED: ['CANCELED', 'PAID', 'RESERVED', 'OUTBOUND_REQUESTED', 'OUTBOUND_IN_PROGRESS'],
+  OUTBOUND_COMPLETED: ['SHIPPING', 'PARTIALLY_SHIPPED'],
+  PARTIALLY_SHIPPED: ['SHIPPING', 'PARTIALLY_DELIVERED'],
   SHIPPING: ['DELIVERED', 'PARTIALLY_DELIVERED'],
-  PARTIALLY_DELIVERED: ['DELIVERED'],
+  PARTIALLY_DELIVERED: ['DELIVERED', 'RETURN_REQUESTED'],
   DELIVERED: ['RETURN_REQUESTED'],
+  // 철회·거부 시 복귀 대상은 status_history의 마지막 from_status와 일치해야 함
+  RETURN_REQUESTED: ['RETURN_COMPLETED', 'DELIVERED', 'PARTIALLY_DELIVERED'],
+  CANCELED: [],
+  RETURN_COMPLETED: [],
 } as const;
 
 function assertTransition(current: string, next: string) {

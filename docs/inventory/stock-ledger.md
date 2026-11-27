@@ -78,7 +78,7 @@ CREATE UNIQUE INDEX ux_ledger_dedup ON stock_ledger (
 | `TRANSFER_OUT` / `TRANSFER_IN` | − / + | 창고 간 이동 | 이동중(`IN_TRANSIT`) 경유 |
 | `STATUS_MOVE_OUT` / `STATUS_MOVE_IN` | − / + | 재고 상태 변경 (정상 → 보류, 보류 → 불량) | 쌍 합계 0, 상태별 수량만 이동 |
 | `ADJUST_INCREASE` | + | 실사·조정 증가 | 사유 코드 필수 |
-| `ADJUST_DECREASE` | − | 실사·조정 감소 | `LOSS`, `DAMAGE`, `CNT_DIFF`, `SYS_FIX` |
+| `ADJUST_DECREASE` | − | 실사·조정 감소 | `LOSS`, `DAMAGE`, `CNT_DIFF`, `SYS_FIX`, 창고 간 이동 중 파손·분실은 이동중 재고에 `TRANSIT_LOSS` |
 | `RETURN_INBOUND` | + | 고객 반품 입고 | 판정 등급별 상태로 기록 |
 | `RETURN_TO_VENDOR` | − | 공급사 반품 출고 | ERP 매입 반품 전표 |
 | `DISPOSAL` | − | 폐기 | 승인·증빙 필요 |
