@@ -1,6 +1,6 @@
 ---
 title: 정산 주기와 지급
-description: 채널·PG·공급사별로 다른 정산 주기를 하나의 달력으로 관리하고, 정산 예정금·지급 보류·상계·입금 매칭을 설계하는 방법
+description: 채널·PG·공급사별 정산 주기를 한 달력으로 관리하고 정산 예정금, 지급 보류, 상계, 입금 매칭을 설계하는 방법
 sidebar_label: 정산 주기와 지급
 ---
 
@@ -87,7 +87,7 @@ flowchart TD
 | 외부몰 C | 1,480,000 | 4,120,000 | 12/15 | 0 |
 | 합계 | 5,750,000 | 7,005,000 | | 120,000 |
 
-외부몰 B의 1,500,000원은 11/23~29 구간 1,310,000원(12/2 지급)과 11/30 확정분 190,000원(12/9 지급)의 합입니다. 외부몰 A의 보류 120,000원은 반품 진행으로 외부몰이 묶어 둔 금액이라 예정금에 포함하되 따로 표시합니다.
+외부몰 B는 11/23~29 구간 1,310,000원(12/2 지급)과 11/30 확정분 190,000원(12/9 지급)의 합입니다. 외부몰 A의 보류 120,000원은 반품 진행으로 외부몰이 묶어 둔 금액이라 예정금에 포함하되 따로 표시합니다.
 
 ## 지급 보류와 해제
 
@@ -111,13 +111,13 @@ flowchart TD
 | 공급사 S3 | 4,950,000 | 0 | 0 | 4,950,000 |
 | 합계 | 8,778,000 | −300,000 | 2,640,000 | 5,838,000 |
 
-S1은 우리 상품을 사 가는 거래처이기도 해서 미수금 300,000원이 있습니다. 상계는 지급 배치를 만들기 **전에** 처리해야 이체 금액이 맞고, 원장 기록은 [미수금](./receivables.md)의 채권 상계를 따릅니다. S2는 세금계산서 수취로 보류가 풀리면 수시 지급 배치로 처리합니다.
+S1은 매출 거래처이기도 해서 미수금 300,000원이 있습니다. 상계는 지급 배치를 만들기 **전에** 처리해야 이체 금액이 맞고, 원장 기록은 [미수금](./receivables.md)의 채권 상계를 따릅니다. S2는 세금계산서 수취로 보류가 풀리면 수시 지급 배치로 처리합니다.
 
 ## 입금 확인과 매칭
 
-받을 돈은 은행 입금 내역을 스케줄과 매칭해야 `PAID` 가 됩니다. 거래처(입금 계좌·입금자명 별칭), 일자(예정일 앞뒤 2영업일), 금액(예정 순액)을 기준으로 하고, 여러 회차가 한 번에 들어오는 다대일 매칭을 허용합니다.
+은행 입금 내역을 거래처(입금자명 별칭), 일자(예정일 앞뒤 2영업일), 금액(예정 순액)으로 스케줄과 매칭하며, 여러 회차가 한 번에 들어오는 다대일 매칭을 허용합니다.
 
-11월 16일 외부몰 C 입금 3,960,000원은 예정액 4,010,000원보다 50,000원 적었습니다. 정산서에 출고 지연 페널티 50,000원이 차감되어 있었고, 이를 기타 차감 라인으로 추가한 뒤 매칭을 완료했습니다. 원인 확인 전까지는 `PARTIALLY_PAID` 로 둡니다.
+11월 16일 외부몰 C 입금 3,960,000원은 예정액 4,010,000원보다 50,000원 적었습니다. 정산서의 출고 지연 페널티 50,000원을 기타 차감 라인으로 추가한 뒤 매칭을 완료합니다. 원인 확인 전까지는 `PARTIALLY_PAID` 로 둡니다.
 
 ## 정산 주기와 마감
 
@@ -129,7 +129,7 @@ S1은 우리 상품을 사 가는 거래처이기도 해서 미수금 300,000원
 11/4 입금 1,280,000 = 10월분 1,050,000 소멸 + 11월분 230,000 소멸
 ```
 
-- 스케줄은 지급 단위로 하나지만 정산 라인은 `basis_date` 로 월별 귀속을 따로 가집니다.
+- 스케줄은 지급 단위지만 정산 라인은 `basis_date` 로 월별 귀속을 가집니다.
 - 출고 기준으로 매출을 인식한다면, 월말의 구매확정 대기와 정산 예정금 합계가 채널별 미수 잔액과 같아야 합니다. 이 검증을 [월마감](./monthly-closing.md) 체크리스트에 넣습니다.
 
 ## DB 설계
@@ -140,7 +140,7 @@ CREATE TABLE settlement_cycle_rules (
   partner_id BIGINT NOT NULL,               -- 외부몰, PG사, 공급사
   direction VARCHAR(10) NOT NULL,           -- RECEIVE / PAY
   cycle_type VARCHAR(10) NOT NULL,          -- DAILY / WEEKLY / MONTHLY
-  basis_event VARCHAR(30) NOT NULL,         -- PURCHASE_CONFIRMED / PG_APPROVED / SETTLEMENT_CONFIRMED
+  basis_event VARCHAR(30) NOT NULL,         -- PURCHASE_CONFIRMED / PG_APPROVED 등
   offset_days INT NOT NULL DEFAULT 0,       -- D+n, T+n
   offset_day_type VARCHAR(10) NOT NULL,     -- BUSINESS / CALENDAR
   payout_day TINYINT NULL,                  -- 주: 요일(1=월), 월: 일자(31=말일)
@@ -171,7 +171,7 @@ CREATE TABLE payout_holds (
   id BIGINT PRIMARY KEY,
   schedule_id BIGINT NULL,                  -- 받을 돈 보류
   payable_id BIGINT NULL,                   -- 줄 돈 보류(payables.id)
-  reason_code VARCHAR(30) NOT NULL,         -- DISPUTE / RETURN_IN_PROGRESS / DOC_MISSING / OFFSET_PENDING
+  reason_code VARCHAR(30) NOT NULL,         -- DISPUTE / DOC_MISSING 등
   held_amount DECIMAL(18, 0) NOT NULL,
   status VARCHAR(10) NOT NULL,              -- ACTIVE / RELEASED
   released_by BIGINT NULL,
@@ -179,15 +179,15 @@ CREATE TABLE payout_holds (
 );
 ```
 
-입금 매칭 결과는 `deposit_matches(bank_txn_id, schedule_id, matched_amount, diff_reason_code)` 에 `UNIQUE (bank_txn_id, schedule_id)` 로 남깁니다. 임시공휴일이 나중에 지정되면 아직 도래하지 않은 스케줄의 `expected_date` 만 재계산하고, `PAID` 회차는 건드리지 않습니다.
+입금 매칭 결과는 `deposit_matches(bank_txn_id, schedule_id, matched_amount, diff_reason_code)` 에 `UNIQUE (bank_txn_id, schedule_id)` 로 남깁니다.
 
 ## 예외·장애 케이스
 
 | 상황 | 원인 | 처리 방법 |
 | --- | --- | --- |
-| 미입금 알림 오탐 | 임시공휴일 미반영 | 달력 갱신 시 미도래 스케줄 예정일 재계산 |
+| 미입금 알림 오탐 | 임시공휴일 미반영 | 달력 갱신 시 미도래 스케줄만 예정일 재계산 |
 | 음수 회차 | 반품·취소가 확정분보다 큼 | 다음 회차 이월, 입금 0원 회차도 `PAID` 처리 |
-| 보류 해제 후 지급 누락 | 해제만 하고 배치 미생성 | 해제 시 다음 지급 배치 대상 자동 편입 |
+| 보류 해제 후 지급 누락 | 배치 미생성 | 해제 시 다음 지급 배치에 자동 편입 |
 
 ## 개발 체크리스트
 
