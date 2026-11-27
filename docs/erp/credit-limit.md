@@ -29,7 +29,7 @@ sidebar_label: 여신 한도
 ```text
 여신 사용액 = 미수금 잔액 + 미청구 출고 금액 + 미출고 주문 금액
 잔여 한도   = 여신 한도 − 여신 사용액
-주문 가능   = 신규 주문 금액 <= 잔여 한도  AND  연체 금액 = 0 (또는 허용 일수 이내)
+주문 가능   = 신규 주문 금액 <= 잔여 한도  AND  허용 일수 초과 연체 금액 = 0
 ```
 
 금액은 모두 부가세 포함 기준으로 통일합니다. 미수금은 부가세 포함, 주문 금액은 공급가로 계산하면 한도가 10%씩 틀어집니다.
@@ -45,7 +45,7 @@ sidebar_label: 여신 한도
 | 여신 사용액 | 46,500,000 |
 | 잔여 한도 | 3,500,000 |
 
-이 상태에서 5,000,000원 주문이 들어오면 1,500,000원이 초과하므로 주문은 `CREDIT_HOLD`가 됩니다. 2,000,000원 주문이라면 통과하고, 잔여 한도는 1,500,000원으로 줄어듭니다. 이후 거래처가 10,000,000원을 입금하면 미수금이 22,000,000원으로 줄고 잔여 한도는 11,500,000원으로 회복됩니다.
+이 상태에서 5,000,000원 주문이 들어오면 1,500,000원이 초과하므로 주문에 여신 보류 플래그(`orders.hold_reason = 'CREDIT'`)가 걸립니다. 2,000,000원 주문이라면 통과하고, 잔여 한도는 1,500,000원으로 줄어듭니다. 이후 거래처가 10,000,000원을 입금하면 미수금이 22,000,000원으로 줄고 잔여 한도는 11,500,000원으로 회복됩니다.
 
 ## 업무 흐름
 
@@ -53,9 +53,9 @@ sidebar_label: 여신 한도
 flowchart LR
   A["주문 접수"] --> B["거래처 조회"]
   B --> C["여신 사용액 계산"]
-  C --> D{한도 초과?}
-  D -->|아니오| E["주문 승인, 한도 점유"]
-  D -->|예| F["승인 보류"]
+  C --> D{"한도 초과?"}
+  D -->|"아니오"| E["주문 승인, 한도 점유"]
+  D -->|"예"| F["승인 보류"]
   F --> G["담당자 승인 또는 결제 요청"]
   G --> E
   E --> H["출고 요청 시 재체크"]
@@ -66,9 +66,11 @@ flowchart LR
 
 | 시점 | 체크 내용 | 실패 시 |
 | --- | --- | --- |
-| 주문 접수 | 잔여 한도, 연체, 거래 정지 여부 | 주문 `CREDIT_HOLD` |
+| 주문 접수 | 잔여 한도, 연체, 거래 정지 여부 | `orders.hold_reason = 'CREDIT'` 보류 |
 | 출고 요청(WMS 전송 전) | 연체 발생 여부, 거래처 상태 변경, 한도 축소 여부 | 출고 요청 보류 |
 | 출고확정 | 체크하지 않음(이미 실물 이동) | 사후 알림만 |
+
+여신 보류는 주문 상태값이 아니라 보류 플래그로 표현합니다. 주문 상태는 [주문 상태](../order-sales/order-status.md)의 전이 목록을 그대로 따르고, `hold_reason`이 채워진 주문은 상태와 관계없이 재고 예약·출고 요청 배치에서 제외합니다. 초과 승인이나 입금으로 보류가 풀리면 `hold_reason`을 비우고 원래 흐름을 이어 갑니다. 상태값에 `CREDIT_HOLD`를 넣으면 보류가 풀릴 때 어느 상태로 돌아가야 하는지 별도로 기억해야 하고, 결제 보류·주소 확인 보류 같은 다른 보류와 조합할 수 없습니다.
 
 주문 시점에 한도를 점유했다면 출고 시점에는 한도 금액을 다시 계산할 필요가 없습니다. 자기 주문이 이미 사용액에 포함돼 있기 때문입니다. 출고 시점에는 **주문 이후 바뀐 조건**만 봅니다. 예를 들어 주문 후 결제 기일이 지나 연체가 생겼거나, 재무팀이 한도를 50,000,000원에서 30,000,000원으로 낮춘 경우입니다. 예약 주문처럼 주문과 출고 사이가 길수록 재체크가 중요합니다.
 
@@ -100,7 +102,7 @@ stateDiagram-v2
 | 한도의 10% 초과 ~ 30% | 재무팀장 | 입금 예정일 기재 필수 |
 | 30% 초과 또는 연체 있음 | 재무 임원 | 선입금 또는 담보 확인 |
 
-승인은 **해당 주문 한 건에 대한 일시 초과 허용**으로 처리하고, 거래처 한도 자체를 올리지 않습니다. 한도를 임시로 올려 두고 원복을 잊으면 이후 모든 주문이 통제 없이 통과합니다. 승인 이력에는 승인 시점의 사용액, 초과 금액, 사유를 스냅샷으로 남깁니다.
+승인은 **해당 주문 한 건에 대한 일시 초과 허용**으로 처리하고, 거래처 한도 자체를 올리지 않습니다. 한도를 임시로 올려 두고 원복을 잊으면 이후 모든 주문이 통제 없이 통과합니다. 승인 이력에는 승인 시점의 사용액, 초과 금액, 사유를 스냅샷으로 남깁니다. 승인된 주문은 아래 한도 조건 UPDATE를 다시 타지 않고, 한도 조건을 뺀 `open_order_amount` 가산으로 점유한 뒤 `credit_reservations.override_id`에 승인 건을 기록하고 `hold_reason`을 비웁니다.
 
 ## 동시 주문 경쟁
 
@@ -115,7 +117,8 @@ CREATE TABLE partner_credit_exposures (
   receivable_amount DECIMAL(18,0) NOT NULL DEFAULT 0,-- 미수금 잔액
   unbilled_amount   DECIMAL(18,0) NOT NULL DEFAULT 0,-- 미청구 출고
   open_order_amount DECIMAL(18,0) NOT NULL DEFAULT 0,-- 미출고 주문
-  overdue_amount    DECIMAL(18,0) NOT NULL DEFAULT 0,-- 연체 금액
+  overdue_amount    DECIMAL(18,0) NOT NULL DEFAULT 0,-- 연체 금액(결제 기일 경과 전체)
+  overdue_blocking_amount DECIMAL(18,0) NOT NULL DEFAULT 0,-- 허용 일수(거래처별 grace_days) 초과 연체 금액
   version           INT NOT NULL DEFAULT 0,
   updated_at        TIMESTAMP NOT NULL
 );
@@ -137,11 +140,11 @@ UPDATE partner_credit_exposures
    SET open_order_amount = open_order_amount + :amount,
        version = version + 1, updated_at = NOW()
  WHERE partner_id = :partner_id
-   AND overdue_amount = 0
+   AND overdue_blocking_amount = 0      -- 허용 일수 이내 연체는 차단하지 않음
    AND receivable_amount + unbilled_amount + open_order_amount + :amount <= credit_limit;
 ```
 
-단일 UPDATE 문은 행 잠금 안에서 조건을 검사하므로 두 번째 주문은 갱신된 값을 기준으로 판단되어 실패합니다. 집계 테이블은 이벤트로 증감하므로 원장(`receivable_ledger`, 주문, 출고)과 어긋날 수 있습니다. 매일 밤 원장 기준으로 재계산해 차이를 보정하고 차이 발생 건을 로그로 남깁니다.
+`overdue_blocking_amount`는 미수금 원장의 결제 기일과 거래처별 허용 일수로 일 배치에서 계산합니다. 허용 일수를 0으로 두면 결제 기일이 하루만 지나도 차단됩니다. 단일 UPDATE 문은 행 잠금 안에서 조건을 검사하므로 두 번째 주문은 갱신된 값을 기준으로 판단되어 실패합니다. 집계 테이블은 이벤트로 증감하므로 원장(`receivable_ledger`, 주문, 출고)과 어긋날 수 있습니다. 매일 밤 원장 기준으로 재계산해 차이를 보정하고 차이 발생 건을 로그로 남깁니다.
 
 ## API 설계
 
@@ -157,7 +160,8 @@ UPDATE partner_credit_exposures
   "partnerId": 3021,
   "orderId": 880123,
   "amount": 5000000,
-  "result": "CREDIT_HOLD",
+  "result": "HOLD",
+  "holdReason": "CREDIT",
   "creditLimit": 50000000,
   "usedAmount": 46500000,
   "availableAmount": 3500000,

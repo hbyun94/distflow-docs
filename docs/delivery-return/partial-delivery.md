@@ -62,11 +62,11 @@ flowchart LR
 | 테이블 | 수량 컬럼 | 의미 |
 | --- | --- | --- |
 | `order_lines` | `ordered_qty`, `canceled_qty` | 주문 수량과 취소 수량 |
-| `order_lines` | `shipped_qty`, `delivered_qty` | 배송 건 집계로 갱신되는 파생 수량 |
+| `order_lines` | `shipped_qty`, `delivered_qty` | 배송 건 집계로 갱신되는 파생 수량(집화·배송완료 기준) |
 | `outbound_order_lines` | `requested_qty`, `confirmed_qty` | 창고 출고 요청·확정 수량 |
 | `shipment_lines` | `qty` | 해당 박스에 담긴 주문 라인 수량 |
 
-`order_lines.shipped_qty`는 출고확정된 배송 건의 `shipment_lines.qty` 합계, `delivered_qty`는 `DELIVERED` 배송 건의 합계입니다. 파생 수량은 이벤트마다 재집계해 덮어쓰고, 증감 누적으로 갱신하지 않습니다. 같은 이벤트가 두 번 와도 결과가 같아야 하기 때문입니다.
+`order_lines.shipped_qty`는 택배사가 집화한 배송 건(`shipments.picked_up_at`이 있는 건)의 `shipment_lines.qty` 합계, `delivered_qty`는 `DELIVERED` 배송 건의 합계입니다. "출고됨"의 기준을 출고확정이 아니라 집화로 잡는 이유는 주문 헤더의 `SHIPPING`이 택배 집화 시점에 시작되기 때문입니다. 출고확정 수량은 `outbound_order_lines.confirmed_qty`로 따로 봅니다. 파생 수량은 이벤트마다 재집계해 덮어쓰고, 증감 누적으로 갱신하지 않습니다. 같은 이벤트가 두 번 와도 결과가 같아야 하기 때문입니다.
 
 ## 수치 예시
 
@@ -75,43 +75,43 @@ flowchart LR
   라인 1  상품 A  주문 10EA (1센터 가용 6EA)
   라인 2  상품 B  주문  2EA (2센터 가용 2EA)
 
-11/02  1센터 출고 OUT-3107-1  A 6EA  → SHP-3107-1  송장 W1
-11/02  2센터 출고 OUT-3107-2  B 2EA  → SHP-3107-2  송장 W2
-       A 잔량 4EA 백오더, 입고 예정 11/09
+11/02  1센터 출고 OUT-3107-1  A 6EA  → SHP-3107-1  송장 W1 집화
+11/02  2센터 출고 OUT-3107-2  B 2EA  → SHP-3107-2  송장 W2 집화
+       A 잔량 4EA 백오더, 입고 예정 11/03
 
+11/03  A 입고 3EA → 출고 OUT-3107-3 A 3EA → SHP-3107-3 송장 W3 집화
+       A 잔량 1EA 추가 입고 불가 → 취소 처리
 11/04  W1 배송완료, W2 배송완료
-11/09  A 입고 3EA → 출고 OUT-3107-3 A 3EA → SHP-3107-3 송장 W3
-       A 잔량 1EA 입고 불가 → 취소 처리
-11/11  W3 배송완료
+11/05  W3 배송완료
 ```
 
-| 시점 | 라인 1 (A) 유효·출고·완료 | 라인 2 (B) 유효·출고·완료 | 주문 상태 |
-| --- | --- | --- | --- |
-| 11/02 출고 후 | 10 · 6 · 0 | 2 · 2 · 0 | `PARTIALLY_SHIPPED` |
-| 11/04 배송완료 | 10 · 6 · 6 | 2 · 2 · 2 | `PARTIALLY_DELIVERED` |
-| 11/09 잔량 취소·출고 | 9 · 9 · 6 | 2 · 2 · 2 | `SHIPPING` |
-| 11/11 배송완료 | 9 · 9 · 9 | 2 · 2 · 2 | `DELIVERED` |
+| 시점 | 라인 1 (A) 유효·집화·완료 | 라인 2 (B) 유효·집화·완료 | 합계 유효·집화·완료 | 주문 상태 |
+| --- | --- | --- | --- | --- |
+| 11/02 W1·W2 집화 | 10 · 6 · 0 | 2 · 2 · 0 | 12 · 8 · 0 | `PARTIALLY_SHIPPED` |
+| 11/03 잔량 취소·W3 집화 | 9 · 9 · 0 | 2 · 2 · 0 | 11 · 11 · 0 | `SHIPPING` |
+| 11/04 W1·W2 배송완료 | 9 · 9 · 6 | 2 · 2 · 2 | 11 · 11 · 8 | `PARTIALLY_DELIVERED` |
+| 11/05 W3 배송완료 | 9 · 9 · 9 | 2 · 2 · 2 | 11 · 11 · 11 | `DELIVERED` |
 
-유효 수량은 `ordered_qty - canceled_qty`입니다. 11/09에 A 1EA가 취소되면 라인 1의 유효 수량이 9가 되고, 이미 출고한 6EA와 새로 출고한 3EA를 합쳐 전량 출고 상태가 됩니다. 취소 1EA는 [환불 프로세스](./refund-process.md)로 넘어가 금액이 환불됩니다.
+유효 수량은 `ordered_qty - canceled_qty`입니다. 11/03에 A 1EA가 취소되면 라인 1의 유효 수량이 9가 되고, 이미 집화된 6EA와 새로 집화된 3EA를 합쳐 전량 집화 상태가 됩니다. 상태는 `PARTIALLY_SHIPPED` → `SHIPPING` → `PARTIALLY_DELIVERED` → `DELIVERED`로 역행 없이 진행합니다. 취소 1EA는 [환불 프로세스](./refund-process.md)로 넘어가 금액이 환불됩니다.
 
 ## 주문 상태 집계 규칙
 
-주문 헤더 상태는 배송 건 상태를 직접 받지 않고 라인 수량으로 계산합니다. 집계는 위에서부터 평가합니다.
+주문 헤더 상태는 배송 건 상태를 직접 받지 않고 라인 수량으로 계산합니다. 집계는 위에서부터 평가하고, 처음 맞는 조건에서 멈춥니다. `shipped`는 택배 집화 기준입니다.
 
 ```text
 effective = Σ (ordered_qty - canceled_qty)
 shipped   = Σ shipped_qty
 delivered = Σ delivered_qty
 
-effective = 0                         → CANCELED
-delivered = effective                 → DELIVERED
-shipped   = effective                 → SHIPPING
-delivered > 0                         → PARTIALLY_DELIVERED
-shipped   > 0                         → PARTIALLY_SHIPPED
-그 외                                  → 출고 진행 상태 유지
+effective = 0                              → CANCELED
+delivered = effective                      → DELIVERED
+shipped   = effective AND delivered > 0    → PARTIALLY_DELIVERED
+shipped   = effective                      → SHIPPING
+shipped   > 0                              → PARTIALLY_SHIPPED
+그 외                                       → 출고 진행 상태 유지
 ```
 
-`PARTIALLY_SHIPPED`, `PARTIALLY_DELIVERED`는 [주문 상태](../order-sales/order-status.md)의 기본 전이에 부분 상태를 추가한 것입니다. 상태가 "줄어드는" 방향(예: `DELIVERED`에서 다시 `SHIPPING`)이 나오면 데이터 오류이므로 갱신하지 않고 알림을 보냅니다. 단, 배송완료 이후 반품은 배송 집계와 별개로 반품 수량(`returned_qty`)으로 관리하고 주문 배송 상태를 되돌리지 않습니다.
+`PARTIALLY_DELIVERED`는 모든 유효 수량이 집화된 뒤에만 나옵니다. 아직 집화되지 않은 잔량이 있으면 일부가 배송완료돼도 `PARTIALLY_SHIPPED`를 유지하는데, 이렇게 해야 남은 잔량이 집화될 때 `PARTIALLY_DELIVERED`에서 `SHIPPING`으로 거꾸로 가는 일이 생기지 않습니다. `PARTIALLY_SHIPPED`, `PARTIALLY_DELIVERED`는 [주문 상태](../order-sales/order-status.md)의 전이 목록에 포함된 부분 상태입니다. 상태가 "줄어드는" 방향(예: `DELIVERED`에서 다시 `SHIPPING`)이 나오면 데이터 오류이므로 갱신하지 않고 알림을 보냅니다. 단, 배송완료 이후 반품은 배송 집계와 별개로 반품 수량(`returned_qty`)으로 관리하고 주문 배송 상태를 되돌리지 않습니다.
 
 ## 배송비와 고객 안내
 
@@ -129,14 +129,14 @@ shipped   > 0                         → PARTIALLY_SHIPPED
 
 ```sql
 ALTER TABLE order_lines
-  ADD COLUMN shipped_qty    DECIMAL(18,3) NOT NULL DEFAULT 0,  -- 출고확정 집계
+  ADD COLUMN shipped_qty    DECIMAL(18,3) NOT NULL DEFAULT 0,  -- 택배 집화 집계
   ADD COLUMN delivered_qty  DECIMAL(18,3) NOT NULL DEFAULT 0,  -- 배송완료 집계
   ADD COLUMN returned_qty   DECIMAL(18,3) NOT NULL DEFAULT 0,  -- 반품 입고 집계
   ADD COLUMN backorder_qty  DECIMAL(18,3) NOT NULL DEFAULT 0;  -- 출고 대기 잔량
 
 -- 라인별 배송 집계 (이벤트 수신 시 재계산)
 SELECT sl.order_line_id,
-       SUM(CASE WHEN s.shipped_out_at IS NOT NULL
+       SUM(CASE WHEN s.picked_up_at IS NOT NULL            -- 택배사 집화 시각
                  AND s.delivery_status <> 'CANCELED' THEN sl.qty ELSE 0 END) AS shipped_qty,
        SUM(CASE WHEN s.delivery_status = 'DELIVERED' THEN sl.qty ELSE 0 END) AS delivered_qty
   FROM shipment_lines sl
@@ -151,8 +151,8 @@ SELECT sl.order_line_id,
 
 | 상황 | 원인 | 처리 방법 |
 | --- | --- | --- |
-| 송장 1개 완료, 1개 배송실패 | 주소 일부 오류, 부재 | 주문은 `PARTIALLY_DELIVERED`, 실패 건만 재배송 |
-| 출고 수량이 유효 수량 초과 | 취소 반영 전 출고확정 | 초과분은 반품 회수 대상으로 등록 |
+| 송장 1개 완료, 1개 배송실패 | 주소 일부 오류, 부재 | 두 송장 모두 집화됐으므로 주문은 `PARTIALLY_DELIVERED`, 실패 건만 재배송 |
+| 출고 수량이 유효 수량 초과 | 취소 반영 전 출고확정 | 출고확정 이후라 취소 대신 초과분을 반품(집화 전이면 회수) 대상으로 등록 |
 | 부분 배송 후 전체 반품 요청 | 고객 변심 | 배송완료 수량 한도로 반품 접수, 미배송 잔량은 취소 |
 | 백오더 장기화 | 입고 지연 | 입고 예정일 초과 시 고객 선택(대기·취소) 안내 |
 | 동시 배송완료 이벤트 | 두 송장이 같은 시각 완료 | 주문 행 잠금 후 재집계 |
