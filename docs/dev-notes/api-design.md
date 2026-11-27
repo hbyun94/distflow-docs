@@ -29,12 +29,16 @@ sidebar_label: API 설계
 
 | API | 허용 이전 상태 | 결과 상태 | 부수 효과 |
 | --- | --- | --- | --- |
-| `POST /api/orders/{id}/cancel` | `PAID`, `RESERVED` | `CANCELED` | 예약 해제, 환불 요청 |
+| `POST /api/orders/{id}/cancel` | `RECEIVED`, `PAYMENT_WAITING` | `CANCELED` | 결제 전이라 즉시 취소 |
+| `POST /api/orders/{id}/cancel` | `PAID`, `RESERVED` (출고 요청 전) | `CANCEL_REQUESTED` → `CANCELED` | 예약 해제, PG 결제 취소 완료 후 `CANCELED` |
+| `POST /api/orders/{id}/cancel` | `OUTBOUND_REQUESTED`, `OUTBOUND_IN_PROGRESS` | `CANCEL_REQUESTED` | WMS 출고 취소 요청, `CANCEL_RESULT` 성공 수신 후 예약 해제·PG 취소, `CANCELED` |
 | `POST /api/outbounds/{id}/confirm` | `PACKED` | `CONFIRMED` | `OUTBOUND_CONFIRM` 수불, 예약 소진, ERP 실적 |
 | `POST /api/inbounds/{id}/confirm` | 검수 완료 | 확정 | `INBOUND_CONFIRM` 수불, 발주 잔량 갱신 |
 | `POST /api/outbounds/{id}/confirm-cancel` | `CONFIRMED` | `CANCEL_REQUESTED` | 승인 후 역수불 |
 | `POST /api/returns/{id}/inspect` | `ARRIVED` | `INSPECTED` | 등급별 `RETURN_INBOUND` |
-| `POST /api/interfaces/{id}/retry` | `FAILED`, `RETRY_WAITING` | `READY` | 재시도 횟수 증가 |
+| `POST /api/interfaces/{id}/retry` | `FAILED`, `RETRY_WAITING` | `READY` | `retry_count` 초기화, `interface_retry_logs`에 `MANUAL_RETRY` 이력 |
+
+주문 취소는 출고 요청 전(`PAID`, `RESERVED`)이면 OMS 안에서 예약 해제와 결제 취소를 끝내고 바로 `CANCELED`로 응답할 수 있습니다. 출고 요청 이후에는 WMS의 `CANCEL_RESULT`(성공)를 받기 전까지 `CANCEL_REQUESTED`로 응답하고, 그 뒤에 예약 해제와 PG 결제 취소를 합니다. WMS가 이미 출고확정해 취소가 거부되면 원래 상태로 되돌리고 반품 절차로 안내합니다. 출고확정(`OUTBOUND_COMPLETED`) 이후에는 취소 API가 아니라 반품 API를 씁니다. 수동 재처리 규칙은 [재처리](../integration/retry.md)를 따릅니다.
 
 상태값은 [주문 상태](../order-sales/order-status.md), [WMS 출고 프로세스](../wms/outbound.md), [상태 설계](./status-design.md)를 따릅니다.
 
@@ -69,7 +73,7 @@ Content-Type: application/json
 | 처음 요청 | 처리 후 200, 결과 저장 |
 | 같은 키, 같은 본문 | 저장된 200 응답 재반환 (재처리 없음) |
 | 같은 키, 다른 본문 | 409 `IDEMPOTENCY_KEY_REUSED` |
-| 같은 키가 아직 처리 중 | 409 `REQUEST_IN_PROGRESS`, 클라이언트는 잠시 후 재시도 |
+| 같은 키가 아직 처리 중 | 키를 별도 트랜잭션으로 먼저 커밋하는 방식이면 409 `REQUEST_IN_PROGRESS`(잠시 후 재시도), 키와 업무를 한 트랜잭션에 묶으면 첫 요청이 끝날 때까지 대기 후 저장된 응답 반환 |
 | 이전 요청이 검증 오류로 실패 | 저장된 4xx 재반환, 수정 후에는 새 키 사용 |
 
 키는 화면은 진입 시 생성한 UUID, PDA는 작업 ID와 기기 시퀀스, 연동은 원천 문서 번호와 차수로 만듭니다. 보관 기간은 재시도 가능 기간보다 길게(예: 7일) 두고 DB 유니크 제약을 마지막 방어선으로 둡니다. 세부 규칙은 [멱등성](../integration/idempotency.md)을 참고합니다.

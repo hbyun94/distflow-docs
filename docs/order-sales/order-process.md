@@ -27,14 +27,14 @@ sidebar_label: 주문 프로세스
 
 ```mermaid
 flowchart LR
-  A[주문 접수] --> B[결제 확인]
-  B --> C[상품/배송지 검증]
-  C --> D[재고 예약]
-  D --> E[WMS 출고 요청]
-  E --> F[피킹/검수/패킹]
-  F --> G[출고 확정]
-  G --> H[배송 진행]
-  H --> I[판매 확정 후보]
+  A["주문 접수"] --> B["결제 확인"]
+  B --> C["상품/배송지 검증"]
+  C --> D["재고 예약"]
+  D --> E["WMS 출고 요청"]
+  E --> F["피킹/검수/패킹(WMS 출고 상태)"]
+  F --> G["출고확정"]
+  G --> H["배송 진행"]
+  H --> I["판매 확정 후보"]
 ```
 
 ## 주문 상태가 중요한 이유
@@ -57,7 +57,7 @@ flowchart LR
 주문 변경은 재고 예약과 출고 요청에 직접 영향을 줍니다.
 
 - **전체 취소**: 예약재고를 해제하고 결제 취소 또는 환불을 요청합니다.
-- **부분 취소**: 주문 라인 일부 수량만 예약 해제하고 금액을 재계산합니다.
+- **부분 취소**: 주문 라인 일부 수량만 예약 해제하고 금액을 재계산합니다. 헤더 상태를 바꾸지 않고 라인의 `canceled_qty`로 관리합니다. 자세한 내용은 [부분 취소](./partial-cancel.md)를 참고합니다.
 - **주소 변경**: 송장 생성 전이면 배송지 수정이 가능하지만, 송장 생성 후에는 택배사 취소가 필요할 수 있습니다.
 - **수량 변경**: 증가 시 추가 재고 예약, 감소 시 예약 해제가 필요합니다.
 
@@ -87,26 +87,11 @@ flowchart LR
 | 재고 예약 완료 | 가용재고 또는 대체 출고 정책 확인 |
 | 취소 보류 없음 | 고객 취소 요청이나 운영 보류가 없어야 함 |
 
-## 상태 전이 예시
+## 주문 상태 요약
 
-```mermaid
-stateDiagram-v2
-  [*] --> 주문접수
-  주문접수 --> 결제대기
-  결제대기 --> 결제완료
-  결제완료 --> 재고예약
-  재고예약 --> 출고요청
-  출고요청 --> 출고진행중
-  출고진행중 --> 출고완료
-  출고완료 --> 배송중
-  배송중 --> 배송완료
-  주문접수 --> 취소완료
-  결제완료 --> 취소요청
-  취소요청 --> 취소완료
-  출고진행중 --> 부분출고
-  배송완료 --> 반품요청
-  반품요청 --> 반품완료
-```
+주문 헤더는 `RECEIVED` → `PAYMENT_WAITING` → `PAID` → `RESERVED` → `OUTBOUND_REQUESTED` → `OUTBOUND_IN_PROGRESS` → `OUTBOUND_COMPLETED` → `SHIPPING` → `DELIVERED` 순으로 진행합니다. 출고확정 전에는 `CANCEL_REQUESTED` → `CANCELED`로 취소할 수 있고, 배송완료 이후에는 `RETURN_REQUESTED` → `RETURN_COMPLETED` 반품 흐름으로 넘어갑니다. 부분 출고·부분 배송은 `PARTIALLY_SHIPPED`, `PARTIALLY_DELIVERED`로 표현하지만 부분 취소는 헤더 상태가 아니라 라인 수량으로 관리합니다.
+
+전체 상태값, 허용 전이 목록, 상태 이력 테이블(`status_history`)은 [주문 상태](./order-status.md)에 한곳으로 정리되어 있습니다. 피킹·검수·패킹 같은 창고 작업 단계는 주문 상태가 아니라 [WMS 출고 프로세스](../wms/outbound.md)의 출고 상태로 봅니다.
 
 ## 주문, 재고예약, 출고요청 흐름
 
@@ -125,38 +110,6 @@ sequenceDiagram
   WMS->>OMS: 출고확정 실적 전송
 ```
 
-## 주문 상태값 예시
-
-| 상태 | 의미 | 주요 허용 액션 |
-| --- | --- | --- |
-| `RECEIVED` | 주문 접수 | 결제 확인, 주문 검증 |
-| `PAYMENT_WAITING` | 결제 대기 | 결제 완료, 주문 취소 |
-| `PAID` | 결제 완료 | 재고 예약, 취소 |
-| `RESERVED` | 재고 예약 완료 | 출고 요청, 예약 해제 |
-| `OUTBOUND_REQUESTED` | WMS 출고 요청 완료 | 출고 상태 조회 |
-| `OUTBOUND_IN_PROGRESS` | 창고 작업 중 | 제한적 취소 요청 |
-| `OUTBOUND_COMPLETED` | 출고 완료 | 배송 지시 |
-| `SHIPPING` | 배송 중 | 배송 추적 |
-| `DELIVERED` | 배송 완료 | 반품 접수 |
-| `CANCEL_REQUESTED` | 취소 요청 | WMS/결제 상태 확인 |
-| `CANCELED` | 취소 완료 | 조회만 가능 |
-| `PARTIALLY_CANCELED` | 일부 취소 | 잔여 라인 처리 |
-| `RETURN_REQUESTED` | 반품 요청 | 회수 접수 |
-| `RETURN_COMPLETED` | 반품 완료 | 환불/정산 반영 |
-
-## 주문 상태 이력 테이블 예시
-
-| 컬럼 | 설명 |
-| --- | --- |
-| `id` | 이력 ID |
-| `order_id` | 주문 ID |
-| `from_status` | 이전 주문 상태 |
-| `to_status` | 변경된 주문 상태 |
-| `action` | 상태 변경 액션 |
-| `reason_code` | 취소, 품절, 고객 요청 등 사유 |
-| `changed_by` | 사용자 또는 시스템 |
-| `changed_at` | 변경 시각 |
-
 ## 주문 API 예시
 
 ```http
@@ -169,7 +122,7 @@ Idempotency-Key: mall-a-ORDER-10001
   "channel": "MALL_A",
   "customerId": "CUST-1",
   "lines": [
-    {"itemId": "ITEM-A", "quantity": 10}
+    {"productId": 1001, "quantity": 10}
   ],
   "shippingAddressId": "ADDR-1"
 }
