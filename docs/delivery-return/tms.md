@@ -114,12 +114,14 @@ CREATE TABLE shipments (
                                                  -- DELIVERY_FAILED, DELIVERED, RETURNED_TO_SENDER
                                                  -- IN_TRANSIT은 택배 간선 이동. 재고 상태 IN_TRANSIT(창고 간 이동)과 다른 축
   status_seq         INT          NOT NULL DEFAULT 0,
+  last_event_at      TIMESTAMP    NULL,          -- 현재 상태를 만든 추적 이벤트의 event_at (같은 순서값 비교용)
   box_weight_kg      DECIMAL(8,2) NULL,
   volume_weight_kg   DECIMAL(8,2) NULL,
   freight_amount     DECIMAL(18,2) NULL,         -- 택배사 청구 예정 운임
   shipped_out_at     TIMESTAMP    NULL,          -- WMS 출고확정 시각
   picked_up_at       TIMESTAMP    NULL,          -- 택배사 집화 시각 (주문 SHIPPING 기준)
   delivered_at       TIMESTAMP    NULL,
+  canceled_at        TIMESTAMP    NULL,          -- 집화 전 송장 취소로 종료된 시각 (상태값이 아닌 종료 표시)
   version            BIGINT       NOT NULL DEFAULT 0,
   UNIQUE (shipment_no),
   UNIQUE (packing_box_id)
@@ -154,7 +156,7 @@ CREATE INDEX idx_car_priority ON courier_assign_rules (priority, valid_from);
 
 `shipments.packing_box_id`를 유니크로 두면 WMS가 패킹 완료 이벤트를 두 번 보내도 배송 건이 하나만 생깁니다. 박스 하나에 여러 출고(합포장)가 담기거나 한 출고가 여러 박스로 나뉠 수 있으므로, 배송 건과 출고는 헤더끼리 연결하지 않고 `shipment_lines.outbound_order_line_id`로만 연결합니다. `primary_outbound_order_id`는 목록 화면에서 대표 출고번호를 보여주기 위한 nullable 컬럼이며, 집계나 취소 판단에 쓰지 않습니다. 합포장 그룹 키와 출력 이력 등 송장 쪽 확장은 [송장](./invoice-waybill.md)을 따릅니다.
 
-배송 상태값은 `WAYBILL_CREATED` → `PICKED_UP`(집화) → `IN_TRANSIT`(간선 이동) → `OUT_FOR_DELIVERY` → `DELIVERED`이고, 예외로 `DELIVERY_FAILED`, `RETURNED_TO_SENDER`가 있습니다. 상태 전이와 순서값은 [배송 프로세스](./delivery-process.md)를 따릅니다.
+배송 상태값은 `WAYBILL_CREATED` → `PICKED_UP`(집화) → `IN_TRANSIT`(간선 이동) → `OUT_FOR_DELIVERY` → `DELIVERED`이고, 예외로 `DELIVERY_FAILED`, `RETURNED_TO_SENDER`가 있습니다. 집화 전 송장 취소는 별도 상태값 없이 `canceled_at`과 송장 취소 상태로 표현합니다. 상태 전이와 순서값은 [배송 프로세스](./delivery-process.md)를 따릅니다.
 
 ## 예외·장애 케이스
 

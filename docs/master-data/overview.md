@@ -122,19 +122,24 @@ CREATE TABLE master_change_requests (
 );
 CREATE INDEX ix_mcr_target ON master_change_requests (master_type, master_key, effective_from);
 
-CREATE TABLE master_distribution_status (
-  master_type     VARCHAR(30)  NOT NULL,
-  master_key      VARCHAR(100) NOT NULL,
-  target_system   VARCHAR(20)  NOT NULL,     -- OMS, WMS, POS, MALL
-  sent_version    INT          NOT NULL,     -- 마지막으로 보낸 버전
-  applied_version INT          NULL,         -- 대상 시스템이 반영 확인한 버전
-  message_id      BIGINT       NULL,         -- interface_messages 참조
-  updated_at      TIMESTAMP    NOT NULL,
-  PRIMARY KEY (master_type, master_key, target_system)
+-- 정식 정의는 ERP 기준정보 문서 (버전별·수신 시스템별 1행)
+CREATE TABLE master_distributions (
+  id              BIGINT PRIMARY KEY,
+  master_type     VARCHAR(20)  NOT NULL,     -- PRODUCT, PARTNER, PRICE, WAREHOUSE
+  master_id       BIGINT       NOT NULL,     -- 대상 기준정보 id (products.id 등)
+  version         INT          NOT NULL,     -- 보낸 버전
+  target_system   VARCHAR(20)  NOT NULL,     -- OMS, WMS, POS
+  message_id      BIGINT       NOT NULL,     -- interface_messages.id
+  status          VARCHAR(20)  NOT NULL,     -- READY, SENT, ACKED, FAILED
+  acked_version   INT          NULL,         -- 수신 측이 반영 확인한 버전
+  acked_at        TIMESTAMP    NULL,
+  error_message   VARCHAR(500) NULL,
+  UNIQUE (master_type, master_id, version, target_system)
 );
+CREATE INDEX idx_md_pending ON master_distributions (target_system, status);
 ```
 
-`sent_version`과 `applied_version`이 다르면 배포가 끝나지 않은 상태입니다. 운영 화면에서 이 차이를 조회하면 "ERP에는 있는데 WMS에는 없는 상품"을 바로 찾을 수 있습니다. 수신 측은 버전이 현재보다 낮은 메시지를 무시해, 재시도 메시지가 순서가 바뀌어 도착해도 최신값이 덮어써지지 않게 합니다.
+상세 배포 규칙은 [ERP 기준정보](../erp/master-data.md)를 따릅니다. 대상 기준정보의 최신 `version`과 수신 시스템별 `acked_version`이 다르거나 `status`가 `ACKED`가 아니면 배포가 끝나지 않은 상태입니다. 운영 화면에서 이 차이를 조회하면 "ERP에는 있는데 WMS에는 없는 상품"을 바로 찾을 수 있습니다. 수신 측은 버전이 현재보다 낮은 메시지를 무시해, 재시도 메시지가 순서가 바뀌어 도착해도 최신값이 덮어써지지 않게 합니다.
 
 ## 예외·장애 케이스
 

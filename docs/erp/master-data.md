@@ -59,7 +59,7 @@ sequenceDiagram
   MQ->>WMS: 변경분 전송
   WMS->>WMS: version 비교 후 반영
   WMS-->>MQ: ACK version 3
-  MQ->>ERP: 배포 상태 SUCCESS
+  MQ->>ERP: 배포 상태 ACKED
 ```
 
 ## 전체 배포와 변경분 배포
@@ -84,16 +84,16 @@ sequenceDiagram
 ## DB 설계
 
 ```sql
-CREATE TABLE erp_products (
-  product_id      BIGINT PRIMARY KEY,
+-- products 정식 정의는 상품 마스터 문서. 배포와 관련된 컬럼만 발췌
+CREATE TABLE products (
+  id              BIGINT PRIMARY KEY,
   product_code    VARCHAR(30)  NOT NULL,
   product_name    VARCHAR(200) NOT NULL,
-  tax_type        VARCHAR(10)  NOT NULL,          -- TAXABLE / EXEMPT / ZERO
-  base_unit       VARCHAR(10)  NOT NULL,          -- EA, BOX ...
-  status          VARCHAR(20)  NOT NULL,          -- DRAFT / APPROVED / INACTIVE
-  version         INT          NOT NULL,          -- 승인마다 +1
-  approved_by     BIGINT       NULL,
-  approved_at     TIMESTAMP    NULL,
+  tax_type        VARCHAR(20)  NOT NULL,          -- TAXABLE / EXEMPT / ZERO_RATE
+  base_unit       VARCHAR(10)  NOT NULL,          -- EA, KG ...
+  product_status  VARCHAR(20)  NOT NULL,          -- ACTIVE / SUSPENDED / DISCONTINUED
+  approval_status VARCHAR(20)  NOT NULL,          -- DRAFT / APPROVED
+  version         INT          NOT NULL DEFAULT 0, -- 승인마다 +1
   UNIQUE (product_code)
 );
 
@@ -108,21 +108,21 @@ CREATE TABLE master_distributions (
   acked_version   INT          NULL,              -- 수신 측이 확인한 버전
   acked_at        TIMESTAMP    NULL,
   error_message   VARCHAR(500) NULL,
-  UNIQUE (master_type, master_id, version, target_system),
-  INDEX idx_md_pending (target_system, status)
+  UNIQUE (master_type, master_id, version, target_system)
 );
+CREATE INDEX idx_md_pending ON master_distributions (target_system, status);
 ```
 
 | 테이블 | 역할 |
 | --- | --- |
-| `erp_products` | ERP 상품 기준 |
-| `erp_partners` | 거래처 기준 |
-| `erp_prices` | 가격과 적용 기간(`valid_from`, `valid_to`) |
-| `erp_code_mappings` | 외부 시스템 코드 매핑 |
+| `products` | 상품 기준 ([상품 마스터](../master-data/product-master.md)) |
+| `partners` | 거래처 기준 ([거래처 마스터](../master-data/partner-master.md)) |
+| `product_prices` | 가격과 적용 기간(`valid_from`, `valid_to`) ([가격](../master-data/price.md)) |
+| `external_product_mappings` | 외부 시스템 코드 매핑 ([외부 코드 매핑](../master-data/external-code-mapping.md)) |
 | `master_distributions` | 기준정보 버전별·수신 시스템별 배포 현황 |
 | `interface_messages` | 기준정보 배포 메시지 상태 |
 
-`master_distributions`는 "상품 A의 v3가 WMS에는 반영됐고 POS에는 아직"이라는 질문에 바로 답하기 위한 테이블입니다. `interface_messages`만으로는 메시지 단위 상태만 보이고 기준정보 단위 현황을 보기 어렵습니다.
+`master_distributions`는 기준정보 배포 현황의 정식 정의입니다. 승인 이력은 [기준정보 개요](../master-data/overview.md)의 `master_change_requests`에 남기고, 이 테이블은 버전별·수신 시스템별 전송 결과만 담습니다. "상품 A의 v3가 WMS에는 반영됐고 POS에는 아직"이라는 질문에 바로 답하기 위한 테이블입니다. `interface_messages`만으로는 메시지 단위 상태만 보이고 기준정보 단위 현황을 보기 어렵습니다.
 
 ## 수신 확인과 배포 실패 처리
 

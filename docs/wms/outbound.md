@@ -57,7 +57,7 @@ stateDiagram-v2
 | 상태 | 의미 | 재고 영향 | 취소 처리 |
 | --- | --- | --- | --- |
 | `REQUESTED` | OMS 출고 요청 수신 | 없음 (창고 단위 예약은 OMS에서 이미 잡힘) | 바로 `CANCELED` |
-| `ALLOCATED` | 로케이션·로트 할당, 피킹 지시 생성 | `reserved_qty` → `picking_qty` 이동 | 바로 `CANCELED`, 할당 해제(`picking_qty` 복원) |
+| `ALLOCATED` | 로케이션·로트 할당, 피킹 지시 생성 | `reserved_qty` → `picking_qty` 이동 | 바로 `CANCELED`. 할당 해제로 `picking_qty`를 `reserved_qty`로 되돌리고, 예약 해제는 OMS가 `CANCEL_RESULT` 수신 후 처리 |
 | `PICKING` | 피킹 진행 중 | 없음 | `CANCEL_REQUESTED` |
 | `PICKED` | 피킹 완료, 검수·패킹 대기 | 없음 | `CANCEL_REQUESTED` |
 | `INSPECTING` | 검수 진행 중 (검수를 별도 단계로 둘 때만) | 없음 | `CANCEL_REQUESTED` |

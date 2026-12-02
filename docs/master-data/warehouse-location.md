@@ -38,10 +38,16 @@ sidebar_label: 창고/로케이션
 | `3PL` | 외부 위탁 물류센터 | 있음 | 가능 | 재고는 회사 소유, 작업은 위탁사 시스템, API·파일 연동 |
 | `STORE` | 매장 창고 | 있음 | 매장 판매만 | POS 재고와 연동 |
 | `RETURN` | 반품 센터 | 있음 | 불가 | 판정 후 정상 창고로 이동 |
-| `VIRTUAL_TRANSIT` | 창고 간 이동중 | 없음 | 불가 | [재고 이동](../wms/inventory-move.md) |
-| `VIRTUAL_DEFECT` | 불량·폐기 대기 | 있음 (구역 분리) | 불가 | 공급사 반품, 폐기 승인 대기 |
+창고 유형은 OMS 출고 창고 선택의 첫 번째 필터입니다. 이동중·불량 재고는 창고를 따로 만들지 않고 **재고 상태**(`stock_status`)로 구분하는 것이 이 문서 묶음의 기준입니다.
 
-창고 유형은 가용재고 계산과 OMS 출고 창고 선택의 첫 번째 필터입니다. 가상 창고를 실물 창고와 같은 테이블에 두되 `is_physical`, `allow_sales_allocation` 같은 속성으로 구분하면, 수불부 구조를 그대로 재사용하면서 판매 재고에서는 자동으로 빠집니다.
+| 재고 | 기준 방식 | 판매 할당 | 비고 |
+| --- | --- | --- | --- |
+| 창고 간 이동중 | 출발 창고 기준 `IN_TRANSIT` 상태 행 | 불가 | [재고 이동](../wms/inventory-move.md), 도착 입고 시 도착 창고 `AVAILABLE` |
+| 불량·폐기 대기 | 해당 창고의 `DAMAGED` 상태 행 (불량 존 로케이션) | 불가 | 공급사 반품, 폐기 승인 대기 |
+
+가용재고는 `AVAILABLE` 상태 행만 합산하므로 상태로 구분하면 판매 재고에서 자동으로 빠지고, 상태 변경은 수불부의 `STATUS_MOVE_*`로 추적됩니다. 재고 상태 정의는 [재고 개요](../inventory/overview.md)를 따릅니다.
+
+**대안: 가상 창고 방식.** 재고 상태 차원이 없는 패키지 ERP와 연동할 때는 `VIRTUAL_TRANSIT`(이동중), `VIRTUAL_DEFECT`(불량·폐기 대기) 같은 가상 창고를 실물 창고와 같은 테이블에 두고 `is_physical`, `allow_sales_allocation` 속성으로 판매 재고에서 빼기도 합니다. 이 경우 상태 변경이 창고 간 이동(`TRANSFER_*`)으로 기록되므로, ERP 연동 계층에서 상태 행과 가상 창고를 서로 변환하는 규칙을 정해 두어야 합니다.
 
 ## 창고 주요 속성
 
@@ -124,7 +130,7 @@ CREATE TABLE warehouses (
   warehouse_id      BIGINT PRIMARY KEY,
   warehouse_code    VARCHAR(20)  NOT NULL,
   warehouse_name    VARCHAR(100) NOT NULL,
-  warehouse_type    VARCHAR(20)  NOT NULL,   -- DC, 3PL, STORE, RETURN, VIRTUAL_TRANSIT, VIRTUAL_DEFECT
+  warehouse_type    VARCHAR(20)  NOT NULL,   -- DC, 3PL, STORE, RETURN (VIRTUAL_* 는 대안 방식에서만)
   business_site_id  BIGINT       NOT NULL,   -- 재고·세금계산서 귀속 사업장
   operator_partner_id BIGINT     NULL,       -- 3PL 위탁사 (partners.partner_id)
   is_physical       BOOLEAN      NOT NULL,   -- 실물 존재 여부
@@ -166,7 +172,7 @@ CREATE TABLE location_generation_jobs (
 
 | 상황 | 원인 | 처리 방법 |
 | --- | --- | --- |
-| 이동중 재고가 판매에 할당 | 가상 창고를 판매 대상에 포함 | `allow_sales_allocation = FALSE` 로 가용재고에서 제외 |
+| 이동중 재고가 판매에 할당 | 이동중 재고를 `AVAILABLE`로 기록 | 이동 출고 시 `IN_TRANSIT` 상태로 기록, 가용재고는 `AVAILABLE` 행만 합산 (가상 창고 방식이면 `allow_sales_allocation = FALSE`) |
 | 폐쇄 창고에 입고 예정 수신 | 상태 확인 누락 | 입고 예정 수신 API에서 창고 상태 검증 |
 | 재고 없는 창고로 출고 지시 | OMS 노출이 준비보다 먼저 | ACTIVE 전환 후 OMS 배포 |
 | 로케이션 일괄 생성 오류 | 템플릿 입력 실수 | 생성 작업 단위 롤백 (재고 0일 때만) |

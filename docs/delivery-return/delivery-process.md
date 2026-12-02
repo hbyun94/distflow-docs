@@ -35,40 +35,36 @@ flowchart LR
 | 송장 선발행 | 패킹 → 송장 발행 → 출고확정 | 패킹대에서 라벨을 바로 부착 | 출고 취소 시 송장 취소가 필수 |
 | 송장 후발행 | 출고확정 → 송장 발행 → 출력 | 확정된 건만 송장 생성 | 확정 후 라벨 부착 작업이 따로 필요 |
 
-택배 물량이 많은 센터는 대부분 선발행을 씁니다. 이때 송장이 있어도 출고확정 전에는 배송이 시작된 것으로 보지 않습니다. 택배사 집화 이벤트가 출고확정보다 먼저 들어오면 이력은 저장하되, 운영자 확인 대상으로 분류합니다(확정 누락 가능성).
+택배 물량이 많은 센터는 대부분 선발행을 씁니다. 이때 송장이 있어도 출고확정 전에는 배송이 시작된 것으로 보지 않습니다. 주문 헤더의 `SHIPPING`·`PARTIALLY_SHIPPED`는 출고확정이 아니라 택배사 집화(`PICKED_UP`) 시점 기준입니다([주문 상태](../order-sales/order-status.md)). 택배사 집화 이벤트가 출고확정보다 먼저 들어오면 이력은 저장하되, 운영자 확인 대상으로 분류합니다(확정 누락 가능성).
 
 ## 배송 상태 설계
 
 ```mermaid
 stateDiagram-v2
-  [*] --> READY
-  READY --> WAYBILL_CREATED: 송장 발행
+  [*] --> WAYBILL_CREATED: 배송 건 생성, 송장 발행
   WAYBILL_CREATED --> PICKED_UP: 택배사 집화
-  WAYBILL_CREATED --> CANCELED: 집화 전 송장 취소
   PICKED_UP --> IN_TRANSIT: 간선 이동
   IN_TRANSIT --> OUT_FOR_DELIVERY: 배송 출발
   OUT_FOR_DELIVERY --> DELIVERED: 배달 완료
   OUT_FOR_DELIVERY --> DELIVERY_FAILED: 미배달
   DELIVERY_FAILED --> OUT_FOR_DELIVERY: 재배송
-  DELIVERY_FAILED --> RETURNING: 반송 개시
-  RETURNING --> RETURNED: 출고지 도착
+  DELIVERY_FAILED --> RETURNED_TO_SENDER: 반송 후 출고지 도착
+  WAYBILL_CREATED --> [*]: 집화 전 송장 취소
   DELIVERED --> [*]
-  RETURNED --> [*]
-  CANCELED --> [*]
+  RETURNED_TO_SENDER --> [*]
 ```
 
 | 상태 | 의미 | 순서값 | 진입 주체 | 주문에 주는 영향 |
 | --- | --- | --- | --- | --- |
-| `READY` | 배송 건 생성, 송장 없음 | 0 | TMS | 없음 |
-| `WAYBILL_CREATED` | 송장 발행 완료 | 10 | TMS | 고객에게 송장번호 노출(확정 후) |
-| `PICKED_UP` | 기사 집화 스캔 | 30 | 택배사 | 주문 `SHIPPING` |
-| `IN_TRANSIT` | 터미널 간 이동 | 40 | 택배사 | 변화 없음 |
+| `WAYBILL_CREATED` | 배송 건 생성, 송장 발행 완료 | 10 | TMS | 고객에게 송장번호 노출(출고확정 후) |
+| `PICKED_UP` | 기사 집화 스캔 | 30 | 택배사 | OMS 집계로 주문 라인 전부 집화 시 `SHIPPING`, 일부만 집화 시 `PARTIALLY_SHIPPED` |
+| `IN_TRANSIT` | 터미널 간 간선 이동 | 40 | 택배사 | 변화 없음 |
 | `OUT_FOR_DELIVERY` | 배송 출발 | 50 | 택배사 | 고객 알림 |
 | `DELIVERY_FAILED` | 수취인 부재, 주소 오류 | 60 | 택배사 | CS 대상 |
-| `RETURNING` | 반송 진행 | 70 | 택배사 | 반송 처리 대기 |
-| `RETURNED` | 출고지 반송 도착 | 80 | WMS 스캔 | 재발송 또는 취소 환불 |
-| `DELIVERED` | 배달 완료 | 90 | 택배사 | 주문 `DELIVERED`(전 배송 건 완료 시) |
-| `CANCELED` | 집화 전 송장 취소 | 95 | TMS | 출고 취소와 연결 |
+| `RETURNED_TO_SENDER` | 반송되어 출고지 도착 | 80 | 택배사 (WMS 반품 입고 스캔으로 확인) | 재발송 또는 취소 환불 |
+| `DELIVERED` | 배달 완료 | 90 | 택배사 | 주문 `DELIVERED`(전 배송 건 완료 시), 일부면 `PARTIALLY_DELIVERED` |
+
+배송 상태 `IN_TRANSIT`은 택배 간선 이동이며, 창고 간 이동 중인 재고 상태 `IN_TRANSIT`과는 다른 축입니다. 반송이 개시되어 출고지로 돌아오는 중인 구간은 별도 상태를 두지 않고 `DELIVERY_FAILED`를 유지한 채 원본 이벤트만 이력에 쌓습니다. 집화 전 송장 취소는 상태값이 아니라 `shipments.canceled_at`과 송장 취소로 표현하고 배송 건을 종료합니다([TMS](./tms.md)).
 
 순서값은 [택배사 연동](../integration/courier.md)의 상태 매핑 순서값과 맞춰 이벤트 순서 역전 판정에 씁니다. `DELIVERY_FAILED` → `OUT_FOR_DELIVERY`처럼 순서값이 낮아지는 정상 흐름은 허용 전이 목록에 명시합니다.
 
@@ -82,7 +78,7 @@ stateDiagram-v2
 | 분리배송 | 한 주문을 여러 송장으로 배송 | order 1건에 shipment 여러 건 |
 | 부분배송 | 주문 일부만 먼저 배송 | 라인별 배송 수량 필요 |
 
-세 경우를 모두 표현하려면 배송 건과 주문을 헤더끼리 연결하지 않고 `shipment_lines(shipment_id, order_line_id, qty)`로 수량 단위로 연결합니다. 합포장 조건과 송장 분할 기준은 [송장](./invoice-waybill.md)에서 다룹니다.
+세 경우를 모두 표현하려면 배송 건과 주문·출고를 헤더끼리 연결하지 않고 `shipment_lines(shipment_id, outbound_order_line_id, order_line_id, qty)`로 수량 단위로 연결합니다([TMS](./tms.md)의 DDL 기준). 합포장 조건과 송장 분할 기준은 [송장](./invoice-waybill.md)에서 다룹니다.
 
 ## WMS와 TMS 역할 차이
 
@@ -143,7 +139,7 @@ stateDiagram-v2
   "waybillNo": "612345678901",
   "shippedOutAt": "2026-06-29T18:10:00+09:00",
   "lastEventAt": "2026-06-30T05:12:00+09:00",
-  "lines": [{ "orderLineId": 9902, "productId": 3301, "qty": 2 }]
+  "lines": [{ "outboundOrderLineId": 7702, "orderLineId": 9902, "productId": 3301, "qty": 2 }]
 }
 ```
 
@@ -163,7 +159,7 @@ stateDiagram-v2
 | 출고확정 없이 집화 이벤트 수신 | 확정 누락, 확정 연동 실패 | 이력 저장, 확정 누락 알림 후 WMS 확인 |
 | 집화 후 고객 취소 요청 | 취소 시점이 늦음 | 송장 취소 불가, 수취 거부 또는 반품으로 전환 |
 | 배송완료 후 고객 미수령 주장 | 오배송, 분실 | 택배사 배송 증빙 조회, 사고 접수 |
-| 반송 도착 후 처리 누락 | 반송을 일반 반품으로 착각 | `RETURNED` 건 별도 큐로 관리 |
+| 반송 도착 후 처리 누락 | 반송을 일반 반품으로 착각 | `RETURNED_TO_SENDER` 건 별도 큐로 관리 |
 | 배송완료 이벤트 누락 | 웹훅 유실 | 폴링 보완, 장기 미완료 감지 |
 
 ## 개발 체크리스트

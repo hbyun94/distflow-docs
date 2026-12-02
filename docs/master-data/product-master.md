@@ -108,6 +108,8 @@ CREATE TABLE products (
   orderable         BOOLEAN       NOT NULL DEFAULT TRUE,  -- 발주 가능 (단종 예정이면 FALSE)
   sellable          BOOLEAN       NOT NULL DEFAULT TRUE,  -- 판매 가능 (OMS·POS 판매 허용)
   product_status    VARCHAR(20)   NOT NULL,             -- ACTIVE, SUSPENDED, DISCONTINUED
+  approval_status   VARCHAR(20)   NOT NULL,             -- DRAFT, APPROVED (승인 전에는 배포하지 않음)
+  version           INT           NOT NULL DEFAULT 0,   -- 승인 반영마다 +1, 기준정보 배포 버전
   created_at        TIMESTAMP     NOT NULL,
   updated_at        TIMESTAMP     NOT NULL,
   UNIQUE (product_code),

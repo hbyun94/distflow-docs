@@ -34,7 +34,12 @@ flowchart TD
   G -->|"아니오"| H["UNMAPPED 저장, 알림"]
   G -->|"예"| I{"순서값 비교"}
   I -->|"현재보다 큼"| J["배송 건 상태 갱신"]
-  I -->|"작거나 같음"| K["이력만 저장"]
+  I -->|"같음"| N{"event_at이 현재보다 늦음?"}
+  N -->|"예"| J
+  N -->|"아니오"| K["이력만 저장"]
+  I -->|"현재보다 작음"| P{"허용 전이 목록에 있음?"}
+  P -->|"예: DELIVERY_FAILED에서 OUT_FOR_DELIVERY"| J
+  P -->|"아니오"| K
   J --> L["OMS 이벤트 발행"]
   J --> M["고객 알림"]
 ```
@@ -45,7 +50,12 @@ flowchart TD
 
 ## 순서 역전 처리
 
-상태 이벤트가 순서대로 오지 않을 수 있습니다. 이미 배송 완료된 건에 이전 상태가 들어오면 무시하거나 이력만 저장합니다.
+상태 이벤트가 순서대로 오지 않을 수 있습니다. 반영 규칙은 [택배사 연동](../integration/courier.md)과 같습니다.
+
+- 순서값이 현재보다 크면 갱신합니다.
+- 순서값이 같으면 `event_at`이 늦은 쪽을 적용합니다(예: 재배송 중 `OUT_FOR_DELIVERY`가 두 번 오는 경우).
+- 순서값이 작으면 이력만 저장합니다. 단, 허용 전이 목록에 있는 정상 흐름은 예외로 갱신합니다. 대표적인 예가 `DELIVERY_FAILED`(60) 후 재배송 `OUT_FOR_DELIVERY`(50)이며, 이때도 `event_at`이 현재 상태의 시각보다 늦어야 합니다.
+- 끝 상태(`DELIVERED`, `RETURNED_TO_SENDER`) 이후의 역행은 허용 전이에 넣지 않습니다.
 
 ```text
 수신 순서   event_at           원본 코드  표준 상태          순서값  처리
@@ -60,14 +70,30 @@ flowchart TD
 갱신 쿼리는 낙관적 조건으로 동시성을 막습니다.
 
 ```sql
+-- 일반 갱신: 순서값이 크거나, 같으면 event_at이 늦을 때
 UPDATE shipments
    SET delivery_status = 'DELIVERED',
        status_seq      = 90,
-       delivered_at    = '2026-06-30 13:02:00',
+       last_event_at   = TIMESTAMP '2026-06-30 13:02:00',
+       delivered_at    = TIMESTAMP '2026-06-30 13:02:00',
        version         = version + 1
  WHERE id = 50021
-   AND status_seq < 90;          -- 0건이면 이력만 남은 것
+   AND (status_seq < 90
+        OR (status_seq = 90 AND last_event_at < TIMESTAMP '2026-06-30 13:02:00'));
+-- 0건이면 이력만 남은 것
+
+-- 허용 전이 예외: DELIVERY_FAILED(60) -> OUT_FOR_DELIVERY(50) 재배송
+UPDATE shipments
+   SET delivery_status = 'OUT_FOR_DELIVERY',
+       status_seq      = 50,
+       last_event_at   = TIMESTAMP '2026-07-01 08:40:00',
+       version         = version + 1
+ WHERE id = 50021
+   AND delivery_status = 'DELIVERY_FAILED'
+   AND last_event_at   < TIMESTAMP '2026-07-01 08:40:00';
 ```
+
+허용 전이 목록은 코드 분기가 아니라 `(from_status, to_status)` 기준정보로 두고, 반영 로직은 "순서값 비교, 같으면 시각 비교, 작으면 허용 전이 조회" 순서로 한 곳에서 판단합니다. `last_event_at`은 현재 상태를 만든 이벤트의 `event_at`입니다.
 
 ## 고객 안내 상태
 
@@ -75,7 +101,7 @@ UPDATE shipments
 
 | 고객 안내 상태 | 포함하는 표준 상태 | 안내 문구 예시 |
 | --- | --- | --- |
-| 상품 준비중 | `READY`, `WAYBILL_CREATED`(출고확정 전) | 상품을 포장하고 있습니다 |
+| 상품 준비중 | 배송 건 생성 전, `WAYBILL_CREATED`(출고확정 전) | 상품을 포장하고 있습니다 |
 | 배송 준비 완료 | `WAYBILL_CREATED`(출고확정 후) | 택배사 인계를 기다리고 있습니다 |
 | 배송중 | `PICKED_UP`, `IN_TRANSIT` | 택배사가 상품을 이동 중입니다 |
 | 배송 출발 | `OUT_FOR_DELIVERY` | 오늘 도착 예정입니다 |
@@ -94,23 +120,30 @@ UPDATE shipments
 | 미집화 | 출고확정 후 24시간 동안 `PICKED_UP` 없음 | 기사 미방문, 박스 누락 | 물류 운영 |
 | 이동 정체 | 마지막 이벤트 후 48시간 무이벤트, 미완료 | 터미널 적체, 분실 | CS |
 | 배송 지연 | 집화 후 영업일 2일 내 `DELIVERED` 없음 | 도서산간, 물량 폭주 | CS |
-| 장기 미완료 | 출고확정 후 7일 이상 미완료 | 분실, 반송 누락 | 물류 운영 |
+| 장기 미완료(`LONG_PENDING`) | 출고확정 후 7일 이상 미완료 | 분실, 반송 누락 | 물류 운영 |
 | 매핑 누락 | `UNMAPPED` 이벤트 수신 | 택배사 신규 코드 | 개발·연동 |
 
 미추적과 미집화를 구분하는 이유는 원인이 다르기 때문입니다. 미추적은 택배사 시스템에 송장 자체가 없거나 접수 데이터가 늦게 간 경우가 많아 연동 문제이고, 미집화는 송장은 있지만 박스가 실제로 넘어가지 않은 현장 문제입니다.
 
 ```sql
 -- 미집화 감지: 출고확정 24시간 경과, 집화 전 상태
-INSERT INTO delivery_alerts (shipment_id, alert_type, detected_at, alert_status)
-SELECT s.id, 'NOT_PICKED_UP', NOW(), 'OPEN'
+INSERT INTO delivery_alerts (shipment_id, alert_type, occurrence_no, detected_at, alert_status)
+SELECT s.id, 'NOT_PICKED_UP',
+       COALESCE((SELECT MAX(a.occurrence_no) FROM delivery_alerts a
+                  WHERE a.shipment_id = s.id AND a.alert_type = 'NOT_PICKED_UP'), 0) + 1,
+       NOW(), 'OPEN'
   FROM shipments s
- WHERE s.shipped_out_at < NOW() - INTERVAL 24 HOUR
+ WHERE s.shipped_out_at < NOW() - INTERVAL '24 hours'
    AND s.status_seq < 30
-   AND s.delivery_status <> 'CANCELED'
+   AND s.canceled_at IS NULL
    AND NOT EXISTS (SELECT 1 FROM delivery_alerts a
                     WHERE a.shipment_id = s.id
-                      AND a.alert_type = 'NOT_PICKED_UP');
+                      AND a.alert_type = 'NOT_PICKED_UP'
+                      AND a.alert_status IN ('OPEN', 'IN_PROGRESS'))
+ON CONFLICT DO NOTHING;   -- 동시 실행 시 부분 유니크 인덱스가 중복을 막음
 ```
+
+`NOT EXISTS`는 처리 중인 알림만 봅니다. 운영자가 `RESOLVED`로 닫은 뒤 같은 조건이 다시 생기면(예: 재배송 후 다시 정체) 다음 차수(`occurrence_no`)로 새 알림이 생깁니다. 집화 전에 송장을 취소한 배송 건(`canceled_at`)은 감지 대상에서 뺍니다.
 
 영업일 기준 규칙은 공휴일 달력을 기준정보로 두지 않으면 연휴 직후 알림이 폭주합니다. 택배사 휴무일도 별도 달력으로 관리합니다.
 
@@ -136,14 +169,18 @@ SELECT s.id, 'NOT_PICKED_UP', NOW(), 'OPEN'
 CREATE TABLE delivery_alerts (
   id             BIGINT PRIMARY KEY,
   shipment_id    BIGINT       NOT NULL,
-  alert_type     VARCHAR(30)  NOT NULL,   -- NOT_TRACKED, NOT_PICKED_UP, STALLED, DELAYED, UNMAPPED
+  alert_type     VARCHAR(30)  NOT NULL,   -- NOT_TRACKED, NOT_PICKED_UP, STALLED, DELAYED, LONG_PENDING, UNMAPPED
+  occurrence_no  INT          NOT NULL DEFAULT 1,  -- 같은 배송 건·유형의 발생 차수 (재발 시 증가)
   detected_at    TIMESTAMP    NOT NULL,
   alert_status   VARCHAR(20)  NOT NULL,   -- OPEN, IN_PROGRESS, RESOLVED, IGNORED
   resolution     VARCHAR(30)  NULL,       -- REDELIVERED, LOST_CLAIM, DATA_FIXED
   resolved_by    BIGINT       NULL,
   resolved_at    TIMESTAMP    NULL,
-  UNIQUE (shipment_id, alert_type)
+  UNIQUE (shipment_id, alert_type, occurrence_no)
 );
+-- 처리 중인 알림은 배송 건·유형당 1건만 (PostgreSQL 부분 유니크 인덱스)
+CREATE UNIQUE INDEX uq_da_open ON delivery_alerts (shipment_id, alert_type)
+  WHERE alert_status IN ('OPEN', 'IN_PROGRESS');
 CREATE INDEX idx_da_open ON delivery_alerts (alert_status, alert_type, detected_at);
 ```
 
