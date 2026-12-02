@@ -105,22 +105,38 @@ sequenceDiagram
 CREATE TABLE shipments (
   id                 BIGINT PRIMARY KEY,
   shipment_no        VARCHAR(30)  NOT NULL,      -- SHP-1001-1
-  outbound_order_id  BIGINT       NOT NULL,      -- WMS 출고 헤더
+  primary_outbound_order_id BIGINT NULL,         -- 대표 출고(조회 편의용). 출고 연결의 기준은 shipment_lines
   packing_box_id     BIGINT       NULL,          -- WMS packing_boxes
   warehouse_id       BIGINT       NOT NULL,
   courier_code       VARCHAR(20)  NOT NULL,
   assign_rule_id     BIGINT       NOT NULL,      -- 적용된 배정 규칙
-  delivery_status    VARCHAR(30)  NOT NULL,      -- 표준 배송 상태
+  delivery_status    VARCHAR(30)  NOT NULL,      -- WAYBILL_CREATED, PICKED_UP, IN_TRANSIT, OUT_FOR_DELIVERY,
+                                                 -- DELIVERY_FAILED, DELIVERED, RETURNED_TO_SENDER
+                                                 -- IN_TRANSIT은 택배 간선 이동. 재고 상태 IN_TRANSIT(창고 간 이동)과 다른 축
   status_seq         INT          NOT NULL DEFAULT 0,
   box_weight_kg      DECIMAL(8,2) NULL,
   volume_weight_kg   DECIMAL(8,2) NULL,
-  freight_amount     DECIMAL(18,0) NULL,         -- 택배사 청구 예정 운임
+  freight_amount     DECIMAL(18,2) NULL,         -- 택배사 청구 예정 운임
   shipped_out_at     TIMESTAMP    NULL,          -- WMS 출고확정 시각
+  picked_up_at       TIMESTAMP    NULL,          -- 택배사 집화 시각 (주문 SHIPPING 기준)
   delivered_at       TIMESTAMP    NULL,
-  version            INT          NOT NULL DEFAULT 0,
+  version            BIGINT       NOT NULL DEFAULT 0,
   UNIQUE (shipment_no),
   UNIQUE (packing_box_id)
 );
+
+-- 배송 건과 출고 라인의 연결 (합포장: 여러 출고가 한 박스, 분할포장: 한 출고가 여러 박스)
+CREATE TABLE shipment_lines (
+  id                     BIGINT PRIMARY KEY,
+  shipment_id            BIGINT        NOT NULL,
+  outbound_order_line_id BIGINT        NOT NULL,   -- WMS 출고 라인 (출고 연결의 유일한 기준)
+  order_id               BIGINT        NOT NULL,   -- OMS 주문 (합포장 시 여럿, 비정규화)
+  order_line_id          BIGINT        NOT NULL,   -- OMS 주문 라인 (부분 배송 집계용 비정규화)
+  product_id             BIGINT        NOT NULL,
+  qty                    DECIMAL(18,3) NOT NULL,
+  UNIQUE (shipment_id, outbound_order_line_id)
+);
+CREATE INDEX idx_sl_outbound_line ON shipment_lines (outbound_order_line_id);
 
 CREATE TABLE courier_assign_rules (
   id              BIGINT PRIMARY KEY,
@@ -136,7 +152,9 @@ CREATE TABLE courier_assign_rules (
 CREATE INDEX idx_car_priority ON courier_assign_rules (priority, valid_from);
 ```
 
-`shipments.packing_box_id`를 유니크로 두면 WMS가 패킹 완료 이벤트를 두 번 보내도 배송 건이 하나만 생깁니다.
+`shipments.packing_box_id`를 유니크로 두면 WMS가 패킹 완료 이벤트를 두 번 보내도 배송 건이 하나만 생깁니다. 박스 하나에 여러 출고(합포장)가 담기거나 한 출고가 여러 박스로 나뉠 수 있으므로, 배송 건과 출고는 헤더끼리 연결하지 않고 `shipment_lines.outbound_order_line_id`로만 연결합니다. `primary_outbound_order_id`는 목록 화면에서 대표 출고번호를 보여주기 위한 nullable 컬럼이며, 집계나 취소 판단에 쓰지 않습니다. 합포장 그룹 키와 출력 이력 등 송장 쪽 확장은 [송장](./invoice-waybill.md)을 따릅니다.
+
+배송 상태값은 `WAYBILL_CREATED` → `PICKED_UP`(집화) → `IN_TRANSIT`(간선 이동) → `OUT_FOR_DELIVERY` → `DELIVERED`이고, 예외로 `DELIVERY_FAILED`, `RETURNED_TO_SENDER`가 있습니다. 상태 전이와 순서값은 [배송 프로세스](./delivery-process.md)를 따릅니다.
 
 ## 예외·장애 케이스
 

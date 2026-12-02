@@ -86,8 +86,8 @@ flowchart LR
 입고 단위와 판매 단위가 다른 것은 정상이지만, 재고 차감 기준이 하나여야 합니다.
 
 - **BOX 입고, EA 판매**: 입고 시 EA로 환산해 적재합니다. 박스를 뜯어 낱개 피킹 셀로 보충하는 것은 로케이션 이동이지 단위 변환 전표가 아닙니다.
-- **EA 재고, SET 판매**: SET를 단위로 볼지 별도 상품(세트 구성)으로 볼지 결정해야 합니다. 같은 상품 3개 묶음이면 단위(1 SET = 3 EA)로, 서로 다른 상품 구성이면 세트 상품과 구성품 테이블로 처리합니다.
-- **소분 판매**: 10 kg 포대를 1 kg 단위로 나눠 판다면, 소분 작업 시 원재료 출고와 소분 상품 입고를 수불부에 각각 기록합니다.
+- **EA 재고, SET 판매**: SET를 단위로 볼지 별도 상품(세트 구성)으로 볼지 결정해야 합니다. 같은 상품 3개 묶음이면 단위(1 SET = 3 EA)로, 서로 다른 상품 구성이면 세트 상품과 구성품 테이블로 처리합니다. 세트를 미리 조립해 재고로 보관한다면 조립 작업 시 구성품 출고(`ASSEMBLY_OUT`)와 세트 상품 입고(`ASSEMBLY_IN`)를, 해체 시에는 반대로 세트 출고와 구성품 입고를 수불부에 남깁니다(`source_type = ASSEMBLY`). 주문 시점에만 구성품으로 전개해 출고하는 세트는 조립 수불이 없습니다.
+- **소분 판매**: 10 kg 포대를 1 kg 단위로 나눠 판다면, 소분 작업 시 원재료 출고(`REPACK_OUT`, 10 kg 포대 -1)와 소분 상품 입고(`REPACK_IN`, 1 kg 상품 +10)를 한 트랜잭션에서 수불부에 각각 기록합니다(`source_type = REPACK`). 소분 손실(포장 중 흘림 등)은 소분 상품 입고 수량을 줄이지 말고 `ADJUST_DECREASE`로 따로 남겨야 수율을 추적할 수 있습니다. 수불 유형은 [재고 수불부](../inventory/stock-ledger.md)를 따릅니다.
 
 ## 단위 변경 시 과거 데이터
 
@@ -108,7 +108,7 @@ flowchart LR
 ```sql
 CREATE TABLE product_units (
   product_unit_id BIGINT PRIMARY KEY,
-  product_id      BIGINT        NOT NULL,     -- product_master.product_id
+  product_id      BIGINT        NOT NULL,     -- products.id
   unit_code       VARCHAR(10)   NOT NULL,     -- EA, INNER, BOX, PLT, SET, KG
   conversion_qty  DECIMAL(18,3) NOT NULL,     -- 기준 단위 환산 계수 (BOX 24)
   is_base_unit    BOOLEAN       NOT NULL DEFAULT FALSE,

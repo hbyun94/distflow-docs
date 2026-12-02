@@ -85,9 +85,9 @@ sequenceDiagram
 | --- | --- | --- | --- | --- |
 | ①② | OMS | `orders`, `order_lines`, `order_line_fees` | 결제금액 71,000, 쿠폰 안분(`discount_amount`), 예상 수수료 | [외부몰 연동](../integration/external-mall.md) |
 | ③ | OMS | `order_cancel_requests`, `order_cancel_lines`, `stock_reservations` | 환불 8,500 계산 근거, 예약 해제 | [부분 취소](../order-sales/partial-cancel.md) |
-| ④ | WMS, ERP | `stock_ledger`, `sales_settlement_lines` | 출고 수불, `SALE`, `SHIPPING`, `biz_date` 10-30 | [판매 정산](../settlement-closing/sales-settlement.md) |
-| ⑤ | WMS, ERP | `return_requests`, `stock_ledger`, `sales_settlement_lines` | `RETURN` −18,000(`origin_period` 2026-10), 반품 배송비 3,000 | [반품 프로세스](../delivery-return/return-process.md) |
-| ⑥ | ERP | `settlements`(MALL), `settlement_lines`, `recon_results` | 정산서 적재, 실제 수수료, 대사 결과 | [결제 대사](../settlement-closing/payment-reconciliation.md) |
+| ④ | WMS, OMS, ERP | `stock_ledger`, `sales_confirmation_lines`, `settlement_lines`(SALES) | 출고 수불, `SALE`, `SHIPPING`, `basis_date` 10-30 | [판매 정산](../settlement-closing/sales-settlement.md) |
+| ⑤ | WMS, OMS, ERP | `return_requests`, `stock_ledger`, `sales_confirmation_lines`, `settlement_lines`(SALES) | `RETURN` −18,000(`origin_period` 2026-10), 반품 배송비 3,000 | [반품 프로세스](../delivery-return/return-process.md) |
+| ⑥ | ERP | `settlements`(CHANNEL), `settlement_lines`, `recon_results` | 정산서 적재, 실제 수수료, 대사 결과 | [결제 대사](../settlement-closing/payment-reconciliation.md) |
 | ⑦ | ERP | `settlement_schedules`, `deposit_matches`, `receivable_ledger` | 회차 예정액, 입금 매칭, `RECEIPT` | [정산 주기와 지급](../settlement-closing/settlement-cycle.md) |
 
 ## 대사 지점
@@ -103,16 +103,17 @@ sequenceDiagram
 
 ## 대사 쿼리 예시
 
-정산 회차에 포함된 주문의 내부 매출 누적과 정산서 기준액을 주문 단위로 비교합니다. `mall_settlement_rows` 는 정산서 원본 적재 테이블이며, 배송비 행도 외부 상품주문번호로 주문에 매핑됩니다.
+정산 회차에 포함된 주문의 내부 매출 누적(`settlement_lines`, `settlement_type = 'SALES'`)과 정산서 기준액을 주문 단위로 비교합니다. `mall_settlement_rows` 는 정산서 원본 적재 테이블이며, 배송비 행도 외부 상품주문번호로 주문에 매핑됩니다.
 
 ```sql
 SELECT t.order_id,
        SUM(CASE WHEN t.src = 'SALES' THEN t.amount ELSE 0 END) AS sales_amount,
        SUM(CASE WHEN t.src = 'MALL' THEN t.amount ELSE 0 END)  AS mall_base_amount
 FROM (
-  SELECT s.order_id, 'SALES' AS src, s.net_amount AS amount
-  FROM sales_settlement_lines s
-  WHERE s.order_id IN (
+  SELECT s.order_id, 'SALES' AS src, s.amount
+  FROM settlement_lines s
+  WHERE s.settlement_type = 'SALES'
+    AND s.order_id IN (
     SELECT m.order_id
     FROM mall_settlement_rows r
     JOIN external_order_mappings m
