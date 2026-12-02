@@ -45,7 +45,7 @@ flowchart LR
   F --> G["매출 정산"]
 ```
 
-매출 후보는 `order_line_id`와 `outbound_no`를 키로 만듭니다. 이커머스 주문은 [판매 확정](../order-sales/sales-confirmation.md)을 거친 결과를, B2B 거래처 주문은 출고확정 실적을 직접 후보로 삼는 경우가 많습니다.
+`confirmation_candidates` 는 매출 흐름 **출고확정·반품 실적(WMS) → `sales_confirmation_lines`(OMS, 매출 확정) → ERP `confirmation_candidates` → `vouchers`(전표)** 에서 ERP가 전표를 만들기 전에 두는 대기 행입니다. 매출 후보는 OMS가 [판매 확정](../order-sales/sales-confirmation.md)한 라인을 받아 만들고, 원천 키(`source_type`, `source_id` = 출고 라인·반품 라인)와 `order_line_id` 를 그대로 이어받습니다. 이커머스와 B2B 주문 모두 같은 확정 라인을 거치며, 거래처·채널 단위 정산서는 [정산 개요](../settlement-closing/settlement.md)의 `settlements` + `settlement_lines` 로 따로 집계합니다.
 
 ## 금액 계산 기준
 
@@ -105,14 +105,15 @@ CREATE TABLE confirmation_candidates (
   unit_price      DECIMAL(18,2) NOT NULL,         -- 거래 시점 단가 스냅샷
   supply_amount   DECIMAL(18,0) NOT NULL,
   vat_amount      DECIMAL(18,0) NOT NULL,         -- 라인 계산 참고값, 확정 세액은 세금계산서 합계 기준
-  tax_type        VARCHAR(10)  NOT NULL,          -- TAXABLE / EXEMPT / ZERO
+  tax_type        VARCHAR(10)  NOT NULL,          -- TAXABLE / EXEMPT / ZERO_RATE
   status          VARCHAR(20)  NOT NULL,          -- CANDIDATE / HOLD / CONFIRMED / EXCLUDED
   hold_reason     VARCHAR(30)  NULL,              -- PRICE_MISMATCH / NO_INVOICE ...
-  biz_date        DATE         NOT NULL,          -- 실적 발생일(입고확정일, 출고확정일)
+  posting_date    DATE         NOT NULL,          -- 실적의 업무 귀속일(입고확정일, 출고확정일)
   voucher_id      BIGINT       NULL,              -- 확정 후 생성된 전표
-  UNIQUE (source_type, source_id),                -- 같은 실적으로 후보 중복 생성 방지
-  INDEX idx_cc_status (biz_type, status, biz_date)
+  UNIQUE (source_type, source_id)                 -- 같은 실적으로 후보 중복 생성 방지
 );
+
+CREATE INDEX idx_cc_status ON confirmation_candidates (biz_type, status, posting_date);
 
 CREATE TABLE vouchers (
   id              BIGINT PRIMARY KEY,
@@ -130,9 +131,10 @@ CREATE TABLE voucher_lines (
   account_code    VARCHAR(20)  NOT NULL,          -- 상품, 외상매입금, 부가세대급금 ...
   debit_amount    DECIMAL(18,0) NOT NULL DEFAULT 0,
   credit_amount   DECIMAL(18,0) NOT NULL DEFAULT 0,
-  partner_id      BIGINT       NULL,
-  INDEX idx_vl_voucher (voucher_id)
+  partner_id      BIGINT       NULL
 );
+
+CREATE INDEX idx_vl_voucher ON voucher_lines (voucher_id);
 ```
 
 전표 저장 시에는 전표 단위로 차변 합계와 대변 합계가 같은지 검증하고, `posting_date`가 마감된 `closing_periods`에 속하면 거부합니다.
@@ -146,7 +148,7 @@ CREATE TABLE voucher_lines (
 | `NO_INVOICE` | 공급사 세금계산서 미수취 | 수취 후 매칭, 월말에는 입고 기준 미확정 매입(가매입)으로 계상 |
 | `CANCEL_PENDING` | 외부몰 취소 확인 대기 | 취소 확정 시 EXCLUDED, 거절 시 확정 |
 | `PARTNER_BLOCKED` | 거래처 거래 정지, 코드 미등록 | 거래처 기준정보 정비 후 재검증 |
-| `CLOSED_PERIOD` | 실적 발생일이 마감된 기간 | 다음 기간 `posting_date`로 확정, 원 기간 표시 |
+| `CLOSED_PERIOD` | 실적 귀속일이 마감된 기간 | 전표 `posting_date` 를 다음 기간으로 확정, 후보의 원 귀속일은 그대로 두어 원 기간 표시 |
 
 보류 건은 화면에서 사유별로 묶어 보여주고, 월마감 전에 남은 보류 건 수를 체크리스트로 띄워야 합니다. 보류가 누적되면 매입 확정이 늦어지고, 결국 매입 정산 지급일이 밀립니다.
 
