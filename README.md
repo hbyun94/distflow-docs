@@ -136,7 +136,7 @@ distflow-docs/
 ├── shared/                   # 빌드 스크립트·Functions 공용 임베딩 클라이언트
 ├── scripts/                  # 검색/벡터 인덱스 생성, 검색 품질 평가 스크립트
 ├── eval/                     # RAG 평가셋, 평가 결과(results/latest.json)
-└── static/                   # search-index.json, vector-index.json, _redirects
+└── static/                   # search-index.json, vector-index.json, _redirects, img/(파비콘·공유 미리보기 이미지)
 ```
 
 ## 🚀 Getting Started

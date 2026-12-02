@@ -8,6 +8,7 @@ const config: Config = {
   title: 'DistFlow',
   tagline: '유통흐름',
   url: 'https://distflow.dev',
+  favicon: 'img/favicon.svg',
   baseUrl: '/',
 
   organizationName: 'distflow',
@@ -55,6 +56,7 @@ const config: Config = {
   ],
 
   themeConfig: {
+    image: 'img/og-image.png',
     metadata: [
       {name: 'description', content: siteDescription},
       {property: 'og:title', content: 'DistFlow - 유통흐름'},
@@ -63,6 +65,7 @@ const config: Config = {
     ],
     navbar: {
       title: 'DistFlow',
+      logo: {alt: 'DistFlow', src: 'img/favicon.svg', width: 28, height: 28},
       items: [
         {type: 'docSidebar', sidebarId: 'startSidebar', label: '시작하기', position: 'left'},
         {type: 'docSidebar', sidebarId: 'masterDataSidebar', label: '기준정보', position: 'left'},
