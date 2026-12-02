@@ -33,12 +33,11 @@ sidebar_label: 재고 개요
 | 상태 코드 | 의미 | 가용재고 포함 | 발생 예 |
 | --- | --- | --- | --- |
 | `AVAILABLE` | 정상, 판매 가능 | 포함 | 입고확정, 정상 반품 판정 |
-| `RESERVED` | 주문에 할당됨 (수량 속성) | 제외 | 주문 예약, 출고 지시 |
 | `HOLD` | 품질 검사·클레임·법적 사유로 보류 | 제외 | 입고 검사 대기, 리콜 보류 |
 | `DAMAGED` | 불량·파손, 판매 불가 | 제외 | 반품 불량 판정, 파손 발견 |
 | `IN_TRANSIT` | 창고 간 이동 중 | 제외 (도착 창고 입고 후 포함) | 창고 이동 출고 후 도착 전 |
 
-`RESERVED`는 물리적 위치가 바뀌지 않는 "수량 속성"이므로 별도 상태 행보다 `reserved_qty` 컬럼으로 관리하는 경우가 많습니다. 반면 `HOLD`, `DAMAGED`, `IN_TRANSIT`는 상태 간 이동 자체가 업무 이벤트이므로 수불부에 상태 이동(`STATUS_MOVE_OUT` / `STATUS_MOVE_IN`)으로 남깁니다.
+재고 상태값은 위 네 가지뿐입니다. 주문 예약과 피킹 작업은 상태값이 아니라 같은 `AVAILABLE` 행의 수량(`reserved_qty`, `picking_qty`)으로 관리합니다. 예약은 물리적 위치나 판매 가능 여부를 바꾸지 않으므로 상태 행을 따로 만들면 수불만 늘고 이력이 복잡해집니다. 반면 `HOLD`, `DAMAGED`, `IN_TRANSIT`는 상태 간 이동 자체가 업무 이벤트이므로 수불부에 상태 이동(`STATUS_MOVE_OUT` / `STATUS_MOVE_IN`)으로 남깁니다.
 
 ```mermaid
 stateDiagram-v2
@@ -55,6 +54,8 @@ stateDiagram-v2
   IN_TRANSIT --> AVAILABLE: 도착 창고 입고
   DAMAGED --> [*]: 폐기 또는 반품
 ```
+
+예약(`reserved_qty`)과 피킹(`picking_qty`)은 이 상태 전이도에 나오지 않습니다. 주문 예약 → 할당(피킹 지시) → 출고확정은 `AVAILABLE` 행 안에서 수량 컬럼 사이를 옮기는 흐름이고, 그 기준은 [데이터 사전](../dev-notes/data-dictionary.md)과 [가용재고](./available-stock.md)에 정리되어 있습니다.
 
 ## 재고 차원
 
@@ -84,17 +85,17 @@ flowchart LR
   A["현재고 100"] --> B["주문 10 접수"]
   B --> C["예약재고 10 증가"]
   C --> D["가용재고 90"]
-  D --> E["WMS 출고 지시"]
-  E --> F["피킹/검수"]
+  D --> E["WMS 할당(피킹 지시)"]
+  E --> F["예약 10을 작업중 10으로 이동"]
   F --> G["출고확정"]
   G --> H["현재고 90"]
-  G --> I["예약재고 0"]
+  G --> I["작업중재고 0"]
   H --> J["배송"]
 ```
 
 ## 언제 현재고를 줄일 것인가
 
-대부분의 실무 시스템은 주문 접수 시 현재고를 바로 줄이지 않습니다. 주문 단계에서는 예약재고를 잡고 가용재고만 줄입니다. 실제 현재고 차감은 WMS 출고확정 시점에 처리하는 방식이 추적과 취소 처리에 유리합니다. 출고확정 시 수불부에 `OUTBOUND_CONFIRM` 행이 생기고, 같은 트랜잭션에서 현재고와 예약재고가 함께 줄어야 합니다.
+대부분의 실무 시스템은 주문 접수 시 현재고를 바로 줄이지 않습니다. 주문 단계에서는 예약재고를 잡고 가용재고만 줄입니다. 실제 현재고 차감은 WMS 출고확정 시점에 처리하는 방식이 추적과 취소 처리에 유리합니다. 출고확정 시 수불부에 `OUTBOUND_CONFIRM` 행이 생기고, 같은 트랜잭션에서 현재고(`on_hand_qty`)와 작업중재고(`picking_qty`)가 함께 줄어야 합니다. 예약재고는 할당 시점에 이미 작업중재고로 옮겨졌으므로 출고확정에서 다시 빼지 않습니다(이중 차감 금지).
 
 ## 데이터 모델 개요
 
@@ -102,22 +103,22 @@ flowchart LR
 -- 현재고: 차원별 1행. 수불부 합계와 항상 일치해야 하는 결과 테이블
 create table stock_snapshots (
   id            bigint primary key,
-  product_id       bigint      not null,
+  product_id    bigint      not null,
   warehouse_id  bigint      not null,
   location_id   bigint      not null,
   lot_no        varchar(50) not null default '-',   -- 로트 미관리 품목은 '-'
   expiry_date   date,
   stock_status  varchar(20) not null,               -- AVAILABLE, HOLD, DAMAGED, IN_TRANSIT
-  on_hand_qty   numeric(18, 3) not null default 0,  -- 현재고
-  reserved_qty  numeric(18, 3) not null default 0,  -- 예약재고
-  picking_qty   numeric(18, 3) not null default 0,  -- 작업중재고
+  on_hand_qty   decimal(18, 3) not null default 0,  -- 현재고
+  reserved_qty  decimal(18, 3) not null default 0,  -- 예약재고(주문 예약)
+  picking_qty   decimal(18, 3) not null default 0,  -- 작업중재고(할당·피킹 중)
   version       bigint not null default 0,
   updated_at    timestamp not null,
   unique (product_id, warehouse_id, location_id, lot_no, stock_status)
 );
 ```
 
-`stock_snapshots`는 결과이고 [재고 수불부](./stock-ledger.md)의 `stock_ledger`가 근거입니다. 이 문서 묶음의 다른 문서는 이 두 테이블을 기준으로 설명합니다. `lot_no`를 null로 두면 유니크 제약이 동작하지 않는 DB가 있으므로 `'-'` 같은 기본값을 둡니다.
+`stock_snapshots`는 결과이고 [재고 수불부](./stock-ledger.md)의 `stock_ledger`가 근거입니다. 이 문서 묶음의 다른 문서는 이 두 테이블을 기준으로 설명합니다. `lot_no`를 null로 두면 유니크 제약이 null끼리 중복을 허용해(PostgreSQL 기본 동작) 같은 차원 행이 둘 생길 수 있으므로 `NOT NULL DEFAULT '-'`로 둡니다. 가용재고는 `AVAILABLE` 행의 `on_hand_qty - reserved_qty - picking_qty`입니다.
 
 ## 취소와 반품의 재고 영향
 

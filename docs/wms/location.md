@@ -34,14 +34,15 @@ A - 03 - 2 - 05
 │   └────────── 랙/열(Aisle·Rack): 03번 랙
 └────────────── 존(Zone): A존 (상온 일반)
 
-정렬 키 = zone, rack, level, bay → 피킹 경로 순서로 사용
+표시·검색 정렬 = zone, rack, level, bay (고정 자릿수 문자열)
+피킹 동선 순서 = locations.pick_sequence (코드 정렬과 별도)
 ```
 
 | 설계 포인트 | 권장 |
 | --- | --- |
-| 자릿수 | 고정 자릿수(`03`, `05`)로 문자열 정렬과 피킹 경로 정렬을 일치 |
+| 자릿수 | 고정 자릿수(`03`, `05`)로 목록 정렬과 라벨 가독성을 일정하게 유지. 동선 순서는 문자열 정렬에 맡기지 않음 |
 | 단 번호 | 바닥 1단부터. 1~2단은 피킹, 3단 이상은 보관(지게차)으로 구분하는 경우가 많음 |
-| 지그재그 동선 | 짝수 랙은 칸 번호를 역순 정렬하는 `pick_sequence` 컬럼을 별도로 둠 |
+| 동선 순서 | 지그재그 동선(짝수 랙은 칸 역순), 통로 방향, 존 간 이동을 반영한 `pick_sequence` 컬럼을 별도로 두고 피킹 경로는 이 값으로 정렬 |
 | 바코드 | 로케이션 라벨에 코드 그대로 인쇄, PDA는 이 바코드로 위치를 검증 |
 | 코드 변경 | 코드는 표시값, 재고는 `location_id`로 연결해 랙 재배치 시 재고 이관이 필요 없게 함 |
 
@@ -58,7 +59,21 @@ A - 03 - 2 - 05
 | `RETURN` | 반품 검수장 | 불가 | [반품 프로세스](./return-process.md) |
 | `TRANSIT` | 창고 간 이동중 (가상) | 불가 | 실물 없음, [재고 이동](./inventory-move.md) |
 
-출고 할당 가능 여부를 유형으로 통제하면, [가용재고](../inventory/available-stock.md) 계산이 `location_type IN ('PICK', 'RESERVE')` 조건 하나로 정리됩니다.
+출고 할당 가능 여부를 유형으로 통제하면 가용 계산이 두 단계로 정리됩니다. 두 값을 섞으면 "판매는 되는데 피킹 지시가 안 나가는" 상황을 설명할 수 없으므로 구분해서 다룹니다.
+
+| 구분 | 범위 | 용도 |
+| --- | --- | --- |
+| 판매 가용 | 창고 합계. 모든 보관 로케이션(`PICK`, `RESERVE`)의 `AVAILABLE` 행 | OMS 주문 예약, 채널 재고 노출 (`stock_availability`) |
+| 피킹 할당 가능 | `PICK` 중심. `RESERVE`는 박스 단위 출고(입수 배수)일 때만 | 출고 할당 시 어느 로케이션에서 집을지 결정 |
+
+```text
+판매 가용(창고)     = SUM(on_hand_qty - reserved_qty - picking_qty)
+                      WHERE stock_status = 'AVAILABLE' AND location_type IN ('PICK', 'RESERVE')
+피킹 할당 가능(낱개) = 같은 계산, location_type = 'PICK'
+피킹 할당 가능(박스) = 같은 계산, location_type IN ('PICK', 'RESERVE'), 박스 입수 배수만
+```
+
+판매 가용은 충분한데 `PICK` 셀이 비어 있으면 할당을 실패시키지 않고 [보충 이동](./inventory-move.md)을 먼저 생성합니다. 계산 상세는 [가용재고](../inventory/available-stock.md)를 참고합니다.
 
 ## 적치 규칙
 
@@ -132,7 +147,7 @@ CREATE TABLE product_locations (            -- 고정 로케이션·보충 기�
 );
 ```
 
-로케이션별 현재고는 `location_stocks`에 둡니다(구조는 [WMS 개요](./overview.md)). 로케이션을 비활성화할 때는 `location_stocks.qty` 합계가 0인지 먼저 검증합니다.
+로케이션별 현재고는 `stock_snapshots`에 둡니다(구조는 [WMS 개요](./overview.md)). 로케이션을 비활성화할 때는 `stock_snapshots.on_hand_qty` 합계가 0인지 먼저 검증합니다.
 
 ## 예외·장애 케이스
 

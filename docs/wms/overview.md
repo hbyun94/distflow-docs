@@ -66,7 +66,7 @@ WMS의 거의 모든 업무는 같은 골격을 가집니다. 이 구조를 공�
 | --- | --- | --- | --- |
 | 문서(지시) | 무엇을 몇 개 처리할지 | 없음 또는 예약(할당) | `inbound_orders`, `outbound_orders`, `stock_moves` |
 | 작업(태스크) | 누가 어디서 무엇을 했는지 | 없음 (작업중 수량만 기록) | `putaway_tasks`, `picking_tasks`, `scan_logs` |
-| 확정(실적) | 재고 원장에 공식 반영 | `stock_ledger` 생성, `location_stocks` 갱신 | `stock_ledger` |
+| 확정(실적) | 재고 원장에 공식 반영 | `stock_ledger` 생성, `stock_snapshots` 갱신 | `stock_ledger` |
 
 상태가 많아 보이지만 결국 **재고 원장을 생성했는가**가 가장 중요한 경계입니다. 확정 전 상태는 자유롭게 되돌릴 수 있고, 확정 후에는 [확정 취소](./confirmation-cancel.md)의 역분개로만 되돌립니다.
 
@@ -77,36 +77,43 @@ WMS 재고는 수량 하나로 표현되지 않습니다. 같은 상품이라도
 ```text
 재고 키 = 창고 + 로케이션 + 상품 + 로트(유통기한) + 재고상태
 
-재고상태
+재고상태 (stock_status)
   AVAILABLE   정상 (출고 할당 가능)
   HOLD        보류 (검수 대기, 품질 확인, 실사 동결)
-  DAMAGED   불량 (판매 불가, 반송·폐기 대상)
-  IN_TRANSIT  이동중 (창고 간 이동, 출발 창고 출고 후 도착 전)
+  DAMAGED     불량 (판매 불가, 반송·폐기 대상)
+  IN_TRANSIT  이동중 (창고 간 이동, 출발 창고 출고 후 도착 창고 입고 전)
 ```
 
-가용재고는 `AVAILABLE` 재고에서 할당 수량을 뺀 값입니다. 계산 방식은 [가용재고](../inventory/available-stock.md)를 참고합니다.
+예약·할당은 재고상태가 아니라 **수량**입니다. `RESERVED` 같은 상태값을 따로 두지 않고, 같은 `AVAILABLE` 행 안에서 `reserved_qty`(주문 예약)와 `picking_qty`(피킹 지시·작업중)로 구분합니다. 상태값으로 예약을 표현하면 예약 1개를 잡을 때마다 행을 쪼개고 합쳐야 해서 동시성 충돌과 원장 대사가 복잡해집니다. 재고 상태 `IN_TRANSIT`은 창고 간 이동 중인 재고이며, 배송 상태 `IN_TRANSIT`(택배 간선 이동)과는 다른 축입니다.
+
+```text
+가용재고 = on_hand_qty - reserved_qty - picking_qty   (AVAILABLE 행 기준)
+```
+
+`HOLD`, `DAMAGED`, `IN_TRANSIT` 재고는 별도 상태 행이므로 따로 빼지 않아도 자동으로 제외됩니다. 할당(피킹 지시) 시 예약 수량을 `reserved_qty`에서 `picking_qty`로 옮기고, 출고확정 시 `picking_qty`와 `on_hand_qty`를 함께 줄입니다(이중 차감 금지). 계산 방식은 [가용재고](../inventory/available-stock.md), 컬럼 정의는 [데이터 사전](../dev-notes/data-dictionary.md)을 참고합니다.
 
 ## 핵심 테이블
 
 ```sql
--- 로케이션별 현재고 (재고 키 단위 1행)
-CREATE TABLE location_stocks (
+-- 로케이션별 현재고 (재고 키 단위 1행). 정식 정의는 inventory/overview.md
+CREATE TABLE stock_snapshots (
   id             BIGINT PRIMARY KEY,
-  warehouse_id   BIGINT       NOT NULL,
-  location_id    BIGINT       NOT NULL,
-  product_id     BIGINT       NOT NULL,
-  lot_no         VARCHAR(40)  NOT NULL DEFAULT '-',  -- 로트 미관리 상품은 '-'
-  stock_status   VARCHAR(20)  NOT NULL,              -- AVAILABLE, HOLD, DAMAGED
-  qty            DECIMAL(18,3) NOT NULL DEFAULT 0,   -- 현재고 (기준단위 EA)
-  allocated_qty  DECIMAL(18,3) NOT NULL DEFAULT 0,   -- 출고 할당 수량
-  version        INT          NOT NULL DEFAULT 0,    -- 낙관적 락
-  updated_at     TIMESTAMP    NOT NULL,
+  warehouse_id   BIGINT        NOT NULL,
+  location_id    BIGINT        NOT NULL,
+  product_id     BIGINT        NOT NULL,
+  lot_no         VARCHAR(50)   NOT NULL DEFAULT '-',  -- 로트 미관리 상품은 '-'
+  stock_status   VARCHAR(20)   NOT NULL,              -- AVAILABLE, HOLD, DAMAGED, IN_TRANSIT
+  on_hand_qty    DECIMAL(18,3) NOT NULL DEFAULT 0,    -- 현재고 (기준단위 EA)
+  reserved_qty   DECIMAL(18,3) NOT NULL DEFAULT 0,    -- 주문 예약 수량
+  picking_qty    DECIMAL(18,3) NOT NULL DEFAULT 0,    -- 피킹 할당·작업중 수량
+  version        BIGINT        NOT NULL DEFAULT 0,    -- 낙관적 락
+  updated_at     TIMESTAMP     NOT NULL,
   UNIQUE (warehouse_id, location_id, product_id, lot_no, stock_status),
-  CHECK (qty >= 0 AND allocated_qty <= qty)
+  CHECK (on_hand_qty >= 0 AND reserved_qty + picking_qty <= on_hand_qty)
 );
 ```
 
-`location_stocks`는 결과, `stock_ledger`는 과정입니다. 두 테이블은 반드시 같은 트랜잭션에서 갱신하고, 일 배치로 `SUM(stock_ledger.qty)`와 `location_stocks.qty`를 대사합니다. 원장 구조는 [재고 수불부](../inventory/stock-ledger.md)를 따릅니다.
+`stock_snapshots`는 결과, `stock_ledger`는 과정입니다. 두 테이블은 반드시 같은 트랜잭션에서 갱신하고, 일 배치로 `SUM(stock_ledger.qty)`와 `stock_snapshots.on_hand_qty`를 대사합니다. 원장 구조는 [재고 수불부](../inventory/stock-ledger.md)를 따릅니다.
 
 ## PDA와의 관계
 

@@ -60,7 +60,7 @@ flowchart TD
 | 외부몰 B | 4회 | 5,180,000 |
 | 외부몰 C | 1회 | 3,960,000 |
 | 입금 합계 | | 23,870,000 |
-| 공급사 지급 | 2건(1건 보류) | −5,838,000 |
+| 공급사 지급 | 3건 중 2건 지급(1건 보류) | −5,838,000 |
 
 ```text
 외부몰 B = 1,280,000(11/4) + 1,320,000(11/11) + 1,240,000(11/18) + 1,340,000(11/25) = 5,180,000
@@ -143,7 +143,7 @@ CREATE TABLE settlement_cycle_rules (
   basis_event VARCHAR(30) NOT NULL,         -- PURCHASE_CONFIRMED / PG_APPROVED 등
   offset_days INT NOT NULL DEFAULT 0,       -- D+n, T+n
   offset_day_type VARCHAR(10) NOT NULL,     -- BUSINESS / CALENDAR
-  payout_day TINYINT NULL,                  -- 주: 요일(1=월), 월: 일자(31=말일)
+  payout_day SMALLINT NULL,                  -- 주: 요일(1=월), 월: 일자(31=말일)
   holiday_rule VARCHAR(10) NOT NULL,        -- NEXT / PREV
   valid_from DATE NOT NULL,
   valid_to DATE NULL,
@@ -161,11 +161,12 @@ CREATE TABLE settlement_schedules (
   held_amount DECIMAL(18, 0) NOT NULL DEFAULT 0,
   matched_amount DECIMAL(18, 0) NOT NULL DEFAULT 0,
   settlement_id BIGINT NULL,                -- 확정 정산서(settlements.id)
-  status VARCHAR(20) NOT NULL,              -- SCHEDULED / HELD / PARTIALLY_PAID / PAID / OVERDUE
+  status VARCHAR(20) NOT NULL,              -- SCHEDULED / HELD / PARTIALLY_PAID / PAID / CANCELED
   version INT NOT NULL,
-  UNIQUE (rule_id, window_from, window_to),
-  INDEX idx_ss_due (status, expected_date)
+  UNIQUE (rule_id, window_from, window_to)
 );
+
+CREATE INDEX idx_ss_due ON settlement_schedules (status, expected_date);
 
 CREATE TABLE payout_holds (
   id BIGINT PRIMARY KEY,
@@ -179,7 +180,7 @@ CREATE TABLE payout_holds (
 );
 ```
 
-입금 매칭 결과는 `deposit_matches(bank_txn_id, schedule_id, matched_amount, diff_reason_code)` 에 `UNIQUE (bank_txn_id, schedule_id)` 로 남깁니다.
+연체는 별도 상태값이 아니라 `status` 가 `PAID`·`CANCELED` 가 아니면서 `expected_date` 가 지난 행으로 조회합니다. 입금 매칭 결과는 `deposit_matches(bank_txn_id, schedule_id, matched_amount, diff_reason_code)` 에 `UNIQUE (bank_txn_id, schedule_id)` 로 남깁니다.
 
 ## 예외·장애 케이스
 

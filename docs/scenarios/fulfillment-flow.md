@@ -52,7 +52,7 @@ flowchart TD
 | 4 | 주문 수집·예약 | OMS | 주문 `RECEIVED` → `PAID` → `RESERVED` | 없음 (`stock_reservations` 3) | 100 | 3 | 95 |
 | 5 | 할당·출고 지시 | OMS → WMS | 주문 `OUTBOUND_REQUESTED`, 출고 `REQUESTED` → `ALLOCATED` | 없음 | 100 | 3 | 95 |
 | 6 | 피킹 | WMS·PDA | 출고 `PICKING` → `PICKED`, 주문 `OUTBOUND_IN_PROGRESS` | 없음 (예약 3 → 작업중 3) | 100 | 3 | 95 |
-| 7 | 검수·패킹 | WMS | `INSPECTED` → `PACKED` | 없음 | 100 | 3 | 95 |
+| 7 | 검수·패킹 | WMS | 출고 `PICKED` → `INSPECTING` → `PACKED` | 없음 | 100 | 3 | 95 |
 | 8 | 송장 발행 | TMS·택배사 | 배송 `WAYBILL_CREATED` | 없음 | 100 | 3 | 95 |
 | 9 | 출고확정 | WMS | 출고 `CONFIRMED`, 주문 `OUTBOUND_COMPLETED`, 예약 `CONSUMED` | `OUTBOUND_CONFIRM` −3 AVAILABLE | 97 | 0 | 95 |
 | 10 | 집화 | 택배사 → TMS | 배송 `PICKED_UP`, 주문 `SHIPPING` | 없음 | 97 | 0 | 95 |
@@ -121,7 +121,7 @@ flowchart TD
 청구액                                                = 24,629,000
 ```
 
-출고 작업료는 주문 1건에 기본 1피스를 포함하고 추가 피스만 따로 받습니다. 합포장·분할 포장이 있으면 박스 수(여기서는 6,000)가 출고 건수와 달라집니다. 요금 근거는 출고확정·입고확정·반품 입고확정 실적과 일 단위 보관 스냅샷이므로, 월말에 실적을 다시 세지 않도록 작업 완료 시점에 과금 이벤트를 쌓아 둡니다.
+출고 작업료는 주문 1건에 기본 1피스를 포함하고 추가 피스만 따로 받습니다. 박스 수와 출고 건수는 이 예시에서는 6,000으로 같지만 합포장·분할 포장이 있으면 달라집니다. 요금 근거는 출고확정·입고확정·반품 입고확정 실적과 일 단위 보관 스냅샷이므로, 월말에 실적을 다시 세지 않도록 작업 완료 시점에 과금 이벤트를 쌓아 둡니다.
 
 ## KPI
 

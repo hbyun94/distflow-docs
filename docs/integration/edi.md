@@ -148,9 +148,9 @@ CREATE TABLE edi_documents (
   ref_po_id         BIGINT       NULL,       -- 연결된 발주
   status            VARCHAR(30)  NOT NULL,   -- READY, PROCESSING, SUCCESS, FAILED, RETRY_WAITING
   error_message     VARCHAR(1000) NULL,
-  UNIQUE (partner_id, message_type, document_no, document_date),  -- 같은 문서가 다른 파일로 재전송돼도 1건
-  INDEX idx_edi_doc_file (edi_file_id)
+  UNIQUE (partner_id, message_type, document_no, document_date)   -- 같은 문서가 다른 파일로 재전송돼도 1건
 );
+CREATE INDEX idx_edi_doc_file ON edi_documents (edi_file_id);
 ```
 
 파일 하나에 문서 여러 건이 들어 있으므로 상태는 파일과 문서 두 단계로 둡니다. 50건 중 1건의 상품 매핑이 없다고 파일 전체를 거부하면 나머지 49건의 입고가 막힙니다. 문서 단위로 `FAILED`를 남기고 파일은 `PARTIAL`로 둡니다. 문서 처리는 [인터페이스 테이블](./interface-table.md)과 같은 상태값과 [재처리](./retry.md) 규칙을 따릅니다.

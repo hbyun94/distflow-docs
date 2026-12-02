@@ -15,7 +15,7 @@ sidebar_label: 외부 코드 매핑
 | 관계 | 바코드 1개 → 상품 1개 | 외부 코드 1개 → 내부 상품 1개 이상 (세트) |
 | 수량 의미 | 환산 수량 (BOX 24) | 구성 수량 (2개입 세트 → 2) |
 
-상품 마스터 관점의 기본 구조는 [상품 마스터](./product-master.md)의 `external_product_mapping`을 참고하고, 이 문서는 옵션, 1:N 세트, 거래처 코드, 미매핑 처리를 다룹니다.
+상품 마스터 관점의 기본 구조는 [상품 마스터](./product-master.md)를 참고하고, 매핑 테이블 `external_product_mappings`의 정식 정의는 이 문서입니다. 이 문서는 옵션, 1:N 세트, 거래처 코드, 미매핑 처리를 다룹니다.
 
 ## 왜 필요한가
 
@@ -124,12 +124,12 @@ sequenceDiagram
 ## DB 설계
 
 ```sql
-CREATE TABLE external_product_mapping (
-  mapping_id            BIGINT PRIMARY KEY,
-  channel_code          VARCHAR(20)   NOT NULL,   -- 외부몰·EDI 거래처 채널
+CREATE TABLE external_product_mappings (
+  id                    BIGINT PRIMARY KEY,
+  channel_id            BIGINT        NOT NULL,   -- channels.id (외부몰·EDI 거래처 채널), 화면 표시는 channels.channel_code
   external_product_code VARCHAR(100)  NOT NULL,
   external_option_key   VARCHAR(200)  NOT NULL DEFAULT '', -- 옵션코드 또는 정규화 옵션명
-  product_id            BIGINT        NOT NULL,   -- 내부 구성 상품
+  product_id            BIGINT        NOT NULL,   -- 내부 구성 상품 (products.id)
   component_qty         DECIMAL(18,3) NOT NULL DEFAULT 1, -- 외부 1개당 내부 기준 단위 수량
   amount_ratio          DECIMAL(7,4)  NOT NULL DEFAULT 1, -- 금액 배분 비율 (구성 합계 1)
   mapping_status        VARCHAR(20)   NOT NULL,   -- ACTIVE, INACTIVE
@@ -137,25 +137,25 @@ CREATE TABLE external_product_mapping (
   valid_to              DATE          NOT NULL DEFAULT '9999-12-31',
   approved_by           VARCHAR(50)   NULL,
   CHECK (component_qty > 0),
-  UNIQUE (channel_code, external_product_code, external_option_key, product_id, valid_from)
+  UNIQUE (channel_id, external_product_code, external_option_key, product_id, valid_from)
 );
 CREATE INDEX ix_epm_lookup
-  ON external_product_mapping (channel_code, external_product_code, external_option_key, valid_from);
-CREATE INDEX ix_epm_product ON external_product_mapping (product_id);
+  ON external_product_mappings (channel_id, external_product_code, external_option_key, valid_from);
+CREATE INDEX ix_epm_product ON external_product_mappings (product_id);
 
 CREATE TABLE external_partner_mapping (
   mapping_id      BIGINT PRIMARY KEY,
-  channel_code    VARCHAR(20)  NOT NULL,
+  channel_id      BIGINT       NOT NULL,   -- channels.id
   code_type       VARCHAR(20)  NOT NULL,   -- SELLER, STORE, CARRIER, WAREHOUSE
   external_code   VARCHAR(100) NOT NULL,
   internal_id     BIGINT       NOT NULL,   -- partner_id 또는 warehouse_id
   is_active       BOOLEAN      NOT NULL DEFAULT TRUE,
-  UNIQUE (channel_code, code_type, external_code)
+  UNIQUE (channel_id, code_type, external_code)
 );
 
 CREATE TABLE unmapped_code_queue (
   queue_id         BIGINT PRIMARY KEY,
-  channel_code     VARCHAR(20)  NOT NULL,
+  channel_id       BIGINT       NOT NULL,  -- channels.id
   mapping_kind     VARCHAR(20)  NOT NULL,  -- PRODUCT, PARTNER
   external_key     VARCHAR(300) NOT NULL,  -- 상품코드 + 옵션 키
   sample_payload   JSON         NULL,      -- 상품명·옵션명 원문 (매핑 판단용)
@@ -164,11 +164,11 @@ CREATE TABLE unmapped_code_queue (
   queue_status     VARCHAR(20)  NOT NULL,  -- OPEN, MAPPED, IGNORED
   resolved_by      VARCHAR(50)  NULL,
   resolved_at      TIMESTAMP    NULL,
-  UNIQUE (channel_code, mapping_kind, external_key)
+  UNIQUE (channel_id, mapping_kind, external_key)
 );
 ```
 
-구성 상품의 `amount_ratio` 합계가 1인지는 매핑 승인 시 애플리케이션에서 검증합니다. 수집 원문과 연동 처리 상태는 [인터페이스 테이블](../integration/interface-table.md)의 `interface_messages` 구조를 따르며, 미매핑 보류 건은 재처리 대상이 명확하도록 큐의 `external_key`와 연결합니다.
+채널은 FK `channel_id`로 참조하고, 사람이 읽는 `channel_code`(예: `MALL-A`)는 채널 마스터에서 조인해 화면·로그에만 씁니다. 채널 코드를 키로 쓰면 코드 변경 시 매핑 전체를 고쳐야 합니다. 구성 상품의 `amount_ratio` 합계가 1인지는 매핑 승인 시 애플리케이션에서 검증합니다. 수집 원문과 연동 처리 상태는 [인터페이스 테이블](../integration/interface-table.md)의 `interface_messages` 구조를 따르며, 미매핑 보류 건은 재처리 대상이 명확하도록 큐의 `external_key`와 연결합니다.
 
 ## 예외·장애 케이스
 
@@ -186,7 +186,7 @@ CREATE TABLE unmapped_code_queue (
 - [ ] 1:N 매핑에 구성 수량과 금액 배분 비율이 있다.
 - [ ] 미매핑 주문은 보류 후 매핑 완료 시 재처리된다.
 - [ ] 송신은 수신 당시 외부 주문 라인 ID 기준이다.
-- [ ] 주문 라인에 적용한 `mapping_id`를 저장한다.
+- [ ] 주문 라인에 적용한 매핑 `external_product_mappings.id`를 저장한다.
 
 ## 관련 문서
 

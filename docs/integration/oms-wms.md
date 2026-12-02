@@ -97,36 +97,44 @@ sequenceDiagram
     W-->>O: CANCEL_RESULT 성공
     W-->>P: 확정 거부(취소된 출고)
   else PICKING ~ PACKED
-    W->>W: CANCEL_REQUESTED, 작업 중단·회수 지시
+    W->>W: CANCEL_REQUESTED, 작업 중단·되돌림 지시
     W-->>P: 확정 거부(취소 요청됨)
-    W-->>O: 회수 완료 후 CANCEL_RESULT 성공
+    W-->>O: 되돌림 완료 후 CANCELED, CANCEL_RESULT 성공
   else 이미 CONFIRMED
     W-->>O: CANCEL_RESULT 거부(ALREADY_SHIPPED)
     O->>O: 반품 프로세스 전환
   end
 ```
 
+출고 상태별 취소 허용 범위는 다음과 같습니다.
+
+| 출고 상태 | 취소 처리 |
+| --- | --- |
+| `REQUESTED`, `ALLOCATED` | 즉시 `CANCELED`(할당 해제) |
+| `PICKING`, `PICKED`, `PACKED` | `CANCEL_REQUESTED` → 피킹분 원위치(되돌림 작업) 완료 후 `CANCELED` |
+| `CONFIRMED` 이후 | 취소 불가. 반품 또는 [확정 취소](../wms/confirmation-cancel.md)(수불 유형 `OUTBOUND_CANCEL` 역수불) |
+
 경쟁을 정리하는 규칙은 하나입니다. **취소와 출고확정은 같은 행에 대한 조건부 갱신으로 직렬화합니다.**
 
 ```sql
--- 취소: 작업 전 상태일 때만 즉시 취소
-UPDATE outbound_requests
+-- 취소: 작업 전 상태(REQUESTED·ALLOCATED)일 때만 즉시 취소
+UPDATE outbound_orders
    SET status = 'CANCELED', canceled_at = NOW()
  WHERE external_request_no = :req_no
    AND status IN ('REQUESTED', 'ALLOCATED');
 
 -- 출고확정: 취소 요청이 없을 때만 확정
-UPDATE outbound_requests
+UPDATE outbound_orders
    SET status = 'CONFIRMED', confirmed_at = NOW()
  WHERE external_request_no = :req_no
    AND status = 'PACKED';
 ```
 
-영향 행 수가 0이면 상대 요청이 먼저 이긴 것입니다. 취소 쪽은 현재 상태를 다시 읽어 `CANCEL_REQUESTED` 전환 또는 거부를 결정하고, 확정 쪽은 작업자 PDA에 "취소된 출고입니다. 상품을 회수 로케이션으로 이동하세요"를 표시합니다.
+영향 행 수가 0이면 상대 요청이 먼저 이긴 것입니다. 취소 쪽은 현재 상태를 다시 읽어 `PICKING`~`PACKED`이면 `CANCEL_REQUESTED`로 전환하고 `CONFIRMED`이면 거부하며, 확정 쪽은 작업자 PDA에 "취소된 출고입니다. 상품을 회수 로케이션으로 이동하세요"를 표시합니다.
 
 - OMS는 `CANCEL_RESULT`를 받기 전까지 주문을 `CANCELED`로 확정하지 않습니다. 결제 취소도 그 이후에 합니다. 먼저 환불하고 WMS가 출고해 버리면 상품과 돈이 모두 나갑니다.
 - 송장이 이미 발급된 상태에서 취소되면 WMS가 [택배사 연동](./courier.md)의 송장 취소를 호출합니다.
-- 피킹 중 취소로 회수된 상품은 원 로케이션이 아니라 회수 대기 로케이션으로 보내고, 재입고 확인 후 가용재고로 돌립니다.
+- 피킹 이후 취소된 상품은 되돌림 작업으로 원 로케이션(또는 회수 대기 로케이션)에 돌려놓고, 되돌림 완료를 확인한 뒤 출고를 `CANCELED`로 바꾸고 가용재고로 돌립니다.
 
 ## 결품과 부분 출고
 
@@ -142,14 +150,16 @@ UPDATE outbound_requests
 
 ## WMS 수신 테이블
 
+WMS는 OMS 출고 요청을 출고 헤더(`outbound_orders`)로 받아 그대로 작업 단위로 씁니다.
+
 ```sql
-CREATE TABLE outbound_requests (
+CREATE TABLE outbound_orders (
   id                   BIGINT PRIMARY KEY,
   source_system        VARCHAR(30)  NOT NULL,   -- OMS, ERP
   external_request_no  VARCHAR(50)  NOT NULL,   -- OMS 출고 요청번호
   order_no             VARCHAR(30)  NOT NULL,
   warehouse_id         BIGINT       NOT NULL,
-  status               VARCHAR(30)  NOT NULL,   -- REQUESTED ... CONFIRMED, CANCEL_REQUESTED, CANCELED
+  status               VARCHAR(30)  NOT NULL,   -- REQUESTED, ALLOCATED, PICKING, PICKED, PACKED, CONFIRMED, CANCEL_REQUESTED, CANCELED
   ship_by              TIMESTAMP    NULL,
   cancel_requested_at  TIMESTAMP    NULL,
   canceled_at          TIMESTAMP    NULL,

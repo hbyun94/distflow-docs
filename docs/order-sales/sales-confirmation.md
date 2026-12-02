@@ -59,10 +59,12 @@ flowchart LR
   G --> H["정산 대상 생성"]
 ```
 
+판매 확정은 매출 흐름 **출고확정·반품 실적(WMS) → `sales_confirmation_lines`(OMS, 매출 확정) → ERP `confirmation_candidates` → `vouchers`(전표)** 중 OMS 단계입니다. 거래처·채널 단위 정산서(`settlements` + `settlement_lines`)는 이 확정 라인을 묶어 만듭니다([정산 개요](../settlement-closing/settlement.md)).
+
 1. **후보 생성**: 출고확정 라인 단위로 후보를 만듭니다. 주문 단위가 아니라 출고 라인 단위인 이유는 분할 출고 때문입니다.
 2. **검증**: 결제 대사 완료, 취소 요청 없음, 반품 접수 없음, 채널 정책상 확정 조건 충족 여부를 확인합니다.
 3. **확정**: 검증을 통과한 후보를 `CONFIRMED`로 바꾸고, 매출 인식 기준일을 기록합니다.
-4. **ERP 전송**: `interface_messages`로 매출 실적을 전송하고, 성공하면 `SENT_TO_ERP`가 됩니다.
+4. **ERP 전송**: `interface_messages`로 매출 실적을 전송합니다. 전송 결과는 업무 상태(`status`)를 바꾸지 않고 `interface_messages` 상태와 이를 요약한 `erp_sync_status` 컬럼에만 남깁니다. ERP는 받은 라인으로 [매입/매출](../erp/purchase-sales.md)의 `confirmation_candidates` 를 만듭니다.
 
 ## 매출 인식과의 연결
 
@@ -76,7 +78,7 @@ flowchart LR
 
 ## 확정 후 반품
 
-판매 확정 이후 반품이 들어와도 원 확정 건은 수정하거나 삭제하지 않습니다. 반품 입고 확정 시점에 음수 수량의 조정 라인(`sales_adjustments`)을 만들어 매출을 차감합니다.
+판매 확정 이후 반품이 들어와도 원 확정 건은 수정하거나 삭제하지 않습니다. 반품 입고 확정 시점에 같은 `sales_confirmation_lines` 테이블에 음수 수량·금액의 `RETURN` 라인을 만들어 매출을 차감합니다. 별도 조정 테이블을 두지 않아야 라인 합계만으로 순매출이 나옵니다.
 
 | 상황 | 원 확정 | 조정 처리 | 귀속 기간 |
 | --- | --- | --- | --- |
@@ -106,8 +108,7 @@ stateDiagram-v2
   HOLD --> CANDIDATE: 보류 해소
   CANDIDATE --> EXCLUDED: 취소/반품
   CANDIDATE --> CONFIRMED: 판매 확정
-  CONFIRMED --> SENT_TO_ERP: ERP 전송 성공
-  SENT_TO_ERP --> ADJUSTED: 확정 후 보정
+  CONFIRMED --> ADJUSTED: 확정 후 보정
 ```
 
 | 상태 | 설명 |
@@ -117,7 +118,8 @@ stateDiagram-v2
 | `CONFIRMED` | 판매 확정 완료 |
 | `EXCLUDED` | 취소, 반품 등으로 확정 제외 |
 | `ADJUSTED` | 확정 이후 보정 발생 |
-| `SENT_TO_ERP` | ERP 매출 전송 완료 |
+
+ERP 전송 여부는 업무 상태가 아니라 연동 상태이므로 상태값에 넣지 않습니다. 전송 이력은 `interface_messages`(`READY` / `PROCESSING` / `SUCCESS` / `FAILED` / `RETRY_WAITING` 등)에, 라인별 요약은 `erp_sync_status` 에 둡니다. 업무 상태와 섞으면 `CONFIRMED` 이후 보정이 생겼을 때 "전송됨"과 "보정됨" 중 하나를 잃습니다.
 
 ## API 관점
 
@@ -130,7 +132,7 @@ stateDiagram-v2
 
 ```json
 {
-  "bizDate": "2026-11-30",
+  "postingDate": "2026-11-30",
   "channelId": 3,
   "candidateIds": [91001, 91002, 91003],
   "idempotencyKey": "SC-2026-11-30-CH3-BATCH1"
@@ -145,26 +147,30 @@ CREATE TABLE sales_confirmation_lines (
   confirmation_id    BIGINT        NULL,              -- 확정 배치 헤더, 후보 단계는 NULL
   order_id           BIGINT        NOT NULL,
   order_line_id      BIGINT        NOT NULL,
-  outbound_line_id   BIGINT        NOT NULL,          -- 분할 출고 구분
-  qty                DECIMAL(18,3) NOT NULL,
-  net_amount         DECIMAL(18,0) NOT NULL,          -- 할인 반영 순매출(부가세 포함)
-  status             VARCHAR(20)   NOT NULL,          -- CANDIDATE / HOLD / CONFIRMED / EXCLUDED / SENT_TO_ERP / ADJUSTED
+  line_type          VARCHAR(20)   NOT NULL,          -- SALE / RETURN / SHIPPING
+  source_type        VARCHAR(30)   NOT NULL,          -- OUTBOUND_LINE / RETURN_LINE / OUTBOUND_ORDER / RETURN_REQUEST
+  source_id          BIGINT        NOT NULL,          -- 출고 라인(분할 출고 구분), 반품 라인 등
+  qty                DECIMAL(18,3) NOT NULL,          -- RETURN은 음수
+  net_amount         DECIMAL(18,0) NOT NULL,          -- 할인 반영 순매출(부가세 포함), RETURN은 음수
+  status             VARCHAR(20)   NOT NULL,          -- CANDIDATE / HOLD / CONFIRMED / EXCLUDED / ADJUSTED
   hold_reason        VARCHAR(30)   NULL,
-  shipped_date       DATE          NOT NULL,
+  erp_sync_status    VARCHAR(20)   NOT NULL DEFAULT 'NOT_SENT', -- NOT_SENT / SENT / FAILED, 원본 이력은 interface_messages
+  shipped_date       DATE          NOT NULL,          -- RETURN은 원 출고일
   delivered_date     DATE          NULL,
   purchase_confirmed_date DATE     NULL,
-  recognition_date   DATE          NULL,              -- 정책 기준으로 확정된 매출 인식일
-  UNIQUE (outbound_line_id),                          -- 출고 라인당 후보 1건
-  INDEX idx_scl_status (status, shipped_date)
+  recognition_date   DATE          NULL,              -- 정책 기준으로 확정된 매출 인식일(RETURN은 반품 확정일)
+  origin_period      CHAR(7)       NULL,              -- RETURN의 원 출고월(YYYY-MM)
+  UNIQUE (line_type, source_type, source_id)          -- 원천 실적당 라인 1건
 );
+
+CREATE INDEX idx_scl_status ON sales_confirmation_lines (status, shipped_date);
 ```
 
 | 테이블 | 역할 |
 | --- | --- |
 | `sales_confirmations` | 판매 확정 헤더(배치 단위) |
-| `sales_confirmation_lines` | 출고 라인별 확정 수량과 금액 |
-| `sales_adjustments` | 취소, 반품, 보정 금액(음수 라인) |
-| `settlement_targets` | 정산 대상 데이터 |
+| `sales_confirmation_lines` | 출고·반품·배송비 라인별 확정 수량과 금액(반품 차감은 음수 라인) |
+| `settlements`, `settlement_lines` | 확정 라인을 거래처·채널 단위로 묶은 정산서(`settlement_type = 'SALES'`) |
 | `interface_messages` | ERP 매출 전송 이력 |
 
 ## 예외 상황
@@ -176,7 +182,7 @@ CREATE TABLE sales_confirmation_lines (
 | 확정 후 반품 | 원매출 삭제가 아니라 반품 정산 또는 매출 차감으로 처리합니다. |
 | ERP 전송 실패 | 판매 확정 상태는 유지하고 연동 상태만 실패로 남겨 재처리합니다. |
 | 배송완료 미수신 | 출고확정일 + N일을 대체 기산일로 사용합니다. |
-| 확정 배치 중복 실행 | 멱등키와 출고 라인 유니크 제약으로 중복 확정을 막습니다. |
+| 확정 배치 중복 실행 | 멱등키와 원천 실적 유니크 제약(`line_type`, `source_type`, `source_id`)으로 중복 확정을 막습니다. |
 
 ## 예시
 

@@ -155,7 +155,7 @@ UPDATE outbound_orders
    AND outbound_status = 'PACKED';
 ```
 
-허용 상태를 WHERE에 넣으면 먼저 커밋한 쪽만 성공하고 나머지는 0건이 됩니다. 작업 중(`PICKING` 이후) 취소는 출고를 바로 `CANCELED`로 바꾸지 않고, 주문을 `CANCEL_REQUESTED`로 둔 채 현장 작업 중단을 확인한 뒤 처리합니다. 전이 규칙 자체는 [상태 설계](./status-design.md)를 따릅니다.
+허용 상태를 WHERE에 넣으면 먼저 커밋한 쪽만 성공하고 나머지는 0건이 됩니다. 출고 상태별 취소 범위는 다음과 같습니다. `REQUESTED`·`ALLOCATED`는 위 UPDATE로 즉시 `CANCELED`(할당 해제)합니다. `PICKING`~`PACKED`는 출고를 바로 `CANCELED`로 바꾸지 않고 `CANCEL_REQUESTED`로 둔 뒤, 피킹분을 원위치하는 되돌림 작업이 끝나면 `CANCELED`로 바꿉니다. `CONFIRMED` 이후는 취소할 수 없고 반품 또는 확정 취소로 처리합니다. 전이 규칙 자체는 [상태 설계](./status-design.md)를 따릅니다.
 
 ## PDA 스캔과 멱등성
 

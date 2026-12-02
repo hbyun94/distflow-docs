@@ -34,11 +34,11 @@ CREATE TABLE stock_ledger (
   product_id            BIGINT NOT NULL,
   warehouse_id          BIGINT NOT NULL,
   location_id           BIGINT NULL,          -- 이동중 등 창고 단위 수불은 NULL
-  lot_no                VARCHAR(50) NULL,     -- 로트 미관리 품목은 NULL
+  lot_no                VARCHAR(50) NOT NULL DEFAULT '-', -- 로트 미관리 품목은 '-'
   stock_status          VARCHAR(20) NOT NULL DEFAULT 'AVAILABLE', -- AVAILABLE, HOLD, DAMAGED, IN_TRANSIT
   movement_type         VARCHAR(30) NOT NULL, -- 아래 수불 유형 표
   qty                   DECIMAL(18, 3) NOT NULL, -- 기준 단위, 증가 +, 감소 -
-  source_type           VARCHAR(30) NOT NULL, -- INBOUND, OUTBOUND, STOCK_MOVE, STOCK_ADJUSTMENT, RETURN, CONFIRM_CANCEL
+  source_type           VARCHAR(30) NOT NULL, -- INBOUND, OUTBOUND, STOCK_MOVE, STOCK_ADJUSTMENT, RETURN, CONFIRM_CANCEL, REPACK, ASSEMBLY
   source_id             BIGINT NOT NULL,      -- 원문서 라인 ID
   reason_code           VARCHAR(30) NULL,     -- LOSS, DAMAGE, CNT_DIFF, SYS_FIX 등
   reversal_of_ledger_id BIGINT NULL,          -- 역분개 대상 원수불 id
@@ -54,13 +54,13 @@ CREATE INDEX ix_ledger_reversal ON stock_ledger (reversal_of_ledger_id);
 -- 중복 수불 방지 (PostgreSQL 식 인덱스)
 CREATE UNIQUE INDEX ux_ledger_dedup ON stock_ledger (
   source_type, source_id, movement_type, stock_status,
-  COALESCE(location_id, 0), COALESCE(lot_no, '-')
+  COALESCE(location_id, 0), lot_no
 );
 ```
 
 설계 포인트는 다음과 같습니다.
 
-- `source_id`는 문서 헤더가 아니라 **라인 ID**입니다. 한 출고 라인을 두 로케이션에서 피킹하면 위치만 다른 두 행이 생기므로 유니크 키에 위치·로트를 넣고, NULL 비교를 피하려고 `COALESCE`로 묶습니다.
+- `source_id`는 문서 헤더가 아니라 **라인 ID**입니다. 한 출고 라인을 두 로케이션에서 피킹하면 위치만 다른 두 행이 생기므로 유니크 키에 위치·로트를 넣습니다. `lot_no`는 `NOT NULL DEFAULT '-'`라 그대로 쓰고, NULL이 올 수 있는 `location_id`만 `COALESCE`로 묶어 NULL끼리 중복이 허용되지 않게 합니다.
 - 확정 취소는 취소 문서(`CONFIRM_CANCEL`) 라인을 원문서로 삼아, 같은 입고 라인을 여러 번 부분 취소해도 유니크 키에 걸리지 않게 합니다.
 - 기간 판단은 `posting_date` 하나로 하고, 수량은 [단위](../master-data/unit.md)의 기준 단위로 환산해 저장합니다(10BOX, 입수 12 → `qty = 120`).
 
@@ -72,8 +72,8 @@ CREATE UNIQUE INDEX ux_ledger_dedup ON stock_ledger (
 | --- | :---: | --- | --- |
 | `INBOUND_CONFIRM` | + | 입고확정 | 매입 실적 연동 |
 | `INBOUND_CANCEL` | − | 입고확정 취소 | 원수불 역분개 |
-| `OUTBOUND_CONFIRM` | − | 출고확정 | 예약 소진과 같은 트랜잭션 |
-| `OUTBOUND_CANCEL` | + | 출고확정 취소 | 출고 대기장 또는 원 피킹 로케이션으로 복구 |
+| `OUTBOUND_CONFIRM` | − | 출고확정 | 작업중 수량(`picking_qty`) 소진과 같은 트랜잭션 |
+| `OUTBOUND_CANCEL` | + | 출고확정 취소 | 원 피킹 로케이션 복구가 원칙, 출고 대기장에 있으면 실제 위치로 기록(역분개 규칙 예외) |
 | `MOVE_OUT` / `MOVE_IN` | − / + | 창고 내 로케이션 이동, 보충 | 같은 창고 내 쌍 합계 0 |
 | `TRANSFER_OUT` / `TRANSFER_IN` | − / + | 창고 간 이동 | 이동중(`IN_TRANSIT`) 경유 |
 | `STATUS_MOVE_OUT` / `STATUS_MOVE_IN` | − / + | 재고 상태 변경 (정상 → 보류, 보류 → 불량) | 쌍 합계 0, 상태별 수량만 이동 |
@@ -82,8 +82,10 @@ CREATE UNIQUE INDEX ux_ledger_dedup ON stock_ledger (
 | `RETURN_INBOUND` | + | 고객 반품 입고 | 판정 등급별 상태로 기록 |
 | `RETURN_TO_VENDOR` | − | 공급사 반품 출고 | ERP 매입 반품 전표 |
 | `DISPOSAL` | − | 폐기 | 승인·증빙 필요 |
+| `REPACK_OUT` / `REPACK_IN` | − / + | 소분(원재료 상품 출고, 소분 상품 입고) | `source_type = REPACK`, 상품이 달라 쌍 합계가 0이 아님 |
+| `ASSEMBLY_OUT` / `ASSEMBLY_IN` | − / + | 세트 조립(구성품 출고, 세트 입고) 또는 해체(세트 출고, 구성품 입고) | `source_type = ASSEMBLY`, 구성비(BOM) 기준 수량 |
 
-조정(ADJUST 계열)은 보고서에서 증감을 따로 집계하기 위해 `ADJUST_INCREASE` / `ADJUST_DECREASE`로 나눕니다. 상태와 위치가 함께 바뀌면(정상 로케이션 → 불량 존) `STATUS_MOVE_*`로 기록하고 양쪽 `location_id`를 남깁니다. 세부 처리는 [재고 이동](../wms/inventory-move.md)과 [재고 조정](./adjustment.md)을 참고합니다.
+조정(ADJUST 계열)은 보고서에서 증감을 따로 집계하기 위해 `ADJUST_INCREASE` / `ADJUST_DECREASE`로 나눕니다. 상태와 위치가 함께 바뀌면(정상 로케이션 → 불량 존) `STATUS_MOVE_*`로 기록하고 양쪽 `location_id`를 남깁니다. 소분·세트 조립은 한 작업 문서에서 출고 행과 입고 행을 같은 트랜잭션으로 남기며, 상품 단위 환산은 [단위](../master-data/unit.md)를 따릅니다. 세부 처리는 [재고 이동](../wms/inventory-move.md)과 [재고 조정](./adjustment.md)을 참고합니다.
 
 ## 역분개 규칙
 
@@ -97,12 +99,12 @@ CREATE UNIQUE INDEX ux_ledger_dedup ON stock_ledger (
 
 | 규칙 | 검증 방법 |
 | --- | --- |
-| 차원(상품·창고·위치·로트·상태)은 원수불과 같다 | 원수불 행에서 복사 |
+| 차원(상품·창고·위치·로트·상태)은 원수불과 같다. 단 `OUTBOUND_CANCEL`은 위치만 예외 | 원수불 행에서 복사, 위치가 다르면 `location_id`를 실제 위치로 두고 `reason_code` 기록 |
 | 부호는 원수불과 반대 | `sign(qty) = -sign(원수불 qty)` |
 | 누적 취소 수량은 원수량을 넘지 않는다 | `abs(sum(역수불 qty)) <= abs(원수불 qty)`, 원수불 행을 `FOR UPDATE`로 잠근 뒤 계산 |
 | 마감된 기간으로 소급하지 않는다 | `posting_date`는 현재 열린 기간, 사유에 원문서 번호 기록 |
 
-`OUTBOUND_CANCEL`은 실물이 있는 출고 대기장(`OUTBOUND_STAGE`)으로 복구할 수 있으며, 이때도 `reversal_of_ledger_id`로 원수불을 연결합니다. 검증 조건과 ERP 연동 후 처리는 [확정 취소](../wms/confirmation-cancel.md)를 참고합니다.
+`OUTBOUND_CANCEL`은 원수불과 같은 차원으로 복구하는 것이 원칙이지만, 실물이 출고 대기장(`OUTBOUND_STAGE`)에 놓여 있으면 위치만 실제 위치로 기록할 수 있습니다. 이 경우 `location_id`를 출고 대기장으로 두고 사유(`reason_code`)를 남기며, 상품·창고·로트·상태는 원수불과 같게 하고 `reversal_of_ledger_id`로 원수불을 연결합니다. 이후 정위치 보관은 `MOVE_OUT` / `MOVE_IN`으로 기록합니다. 검증 조건과 ERP 연동 후 처리는 [확정 취소](../wms/confirmation-cancel.md)를 참고합니다.
 
 ## 수불 예시와 계산
 
@@ -137,7 +139,8 @@ SELECT product_id,
        SUM(CASE WHEN movement_type IN ('RETURN_INBOUND','RETURN_TO_VENDOR') THEN qty ELSE 0 END) AS return_qty,
        SUM(CASE WHEN movement_type IN ('TRANSFER_OUT','TRANSFER_IN') THEN qty ELSE 0 END) AS transfer_qty,
        SUM(CASE WHEN movement_type IN ('ADJUST_INCREASE','ADJUST_DECREASE','DISPOSAL') THEN qty ELSE 0 END) AS adjust_qty,
-       SUM(qty) AS net_qty   -- MOVE_*, STATUS_MOVE_* 는 창고 합계에서 상쇄
+       SUM(CASE WHEN movement_type IN ('REPACK_OUT','REPACK_IN','ASSEMBLY_OUT','ASSEMBLY_IN') THEN qty ELSE 0 END) AS conversion_qty,
+       SUM(qty) AS net_qty   -- MOVE_*, STATUS_MOVE_* 는 창고 합계에서 상쇄, REPACK_*·ASSEMBLY_* 는 상품별로 남음
   FROM stock_ledger
  WHERE posting_date >= DATE '2026-11-01'
    AND posting_date <  DATE '2026-12-01'

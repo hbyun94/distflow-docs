@@ -110,17 +110,18 @@ B에 대한 미지급금(채무) = 600,000
 CREATE TABLE receivable_ledger (
   id BIGINT PRIMARY KEY,
   partner_id BIGINT NOT NULL,
-  receivable_id BIGINT NULL,                -- 청구 건(receivables.id)
+  receivable_id BIGINT NULL,                -- 청구 건(receivables.id), 선수금 행은 NULL
   entry_type VARCHAR(20) NOT NULL,          -- INVOICE / RECEIPT / CREDIT_NOTE / OFFSET / WRITE_OFF / ADJUST
   amount DECIMAL(18, 0) NOT NULL,           -- 증가 +, 감소 −
-  biz_date DATE NOT NULL,
+  posting_date DATE NOT NULL,               -- 업무 귀속일
   ref_type VARCHAR(30) NOT NULL,            -- SETTLEMENT / BANK_TXN / OFFSET / MANUAL
   ref_id BIGINT NOT NULL,
   created_by BIGINT NOT NULL,
   created_at TIMESTAMP NOT NULL,
-  UNIQUE (entry_type, ref_type, ref_id, receivable_id),
-  INDEX idx_rl_partner (partner_id, biz_date)
+  UNIQUE NULLS NOT DISTINCT (entry_type, ref_type, ref_id, receivable_id)  -- PostgreSQL 15+
 );
+
+CREATE INDEX idx_rl_partner ON receivable_ledger (partner_id, posting_date);
 
 CREATE TABLE receivables (
   id BIGINT PRIMARY KEY,
@@ -130,10 +131,21 @@ CREATE TABLE receivables (
   open_amount DECIMAL(18, 0) NOT NULL,      -- 원장 합계로 갱신되는 잔액
   issue_date DATE NOT NULL,
   due_date DATE NOT NULL,
-  status VARCHAR(20) NOT NULL,              -- OPEN / PARTIAL / CLOSED / WRITTEN_OFF
-  version INT NOT NULL,                     -- 낙관적 잠금
-  INDEX idx_rcv_due (partner_id, status, due_date)
+  status VARCHAR(20) NOT NULL,              -- OPEN / PARTIALLY_PAID / CLOSED / WRITTEN_OFF
+  version INT NOT NULL                      -- 낙관적 잠금
 );
+
+CREATE INDEX idx_rcv_due ON receivables (partner_id, status, due_date);
+```
+
+선수금(초과 입금) 행은 `receivable_id` 가 NULL입니다. 일반 `UNIQUE` 는 NULL끼리 서로 다른 값으로 보므로, 같은 입금의 선수금 행이 두 번 들어와도 막지 못합니다. PostgreSQL 15 이상에서는 위처럼 `NULLS NOT DISTINCT` 를 쓰고, 그 이전 버전이나 다른 DB에서는 선수금 행만 대상으로 하는 부분 유니크 인덱스를 따로 둡니다.
+
+```sql
+-- PostgreSQL 14 이하: 청구 건 행과 선수금 행을 각각 유니크로 보호
+CREATE UNIQUE INDEX uq_rl_entry ON receivable_ledger (entry_type, ref_type, ref_id, receivable_id)
+  WHERE receivable_id IS NOT NULL;
+CREATE UNIQUE INDEX uq_rl_prepaid ON receivable_ledger (entry_type, ref_type, ref_id)
+  WHERE receivable_id IS NULL;
 ```
 
 입금 매칭과 상계가 같은 청구 건을 동시에 건드리면 잔액이 음수가 될 수 있으므로 `version` 기반 낙관적 잠금이나 거래처 단위 잠금을 사용합니다.

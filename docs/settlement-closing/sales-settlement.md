@@ -91,32 +91,31 @@ B 상품 1개 반품 시 매출 차감 = 15,000 − 1,500 = 13,500
 
 ## DB 설계
 
+판매 정산은 별도 라인 테이블을 두지 않고 [정산 개요](./settlement.md)의 `settlements` + `settlement_lines` 를 `settlement_type = 'SALES'` 로 사용합니다. 라인은 `CONFIRMED` 된 [판매 확정](../order-sales/sales-confirmation.md) 라인(`sales_confirmation_lines`)에서 만들며, 매출 흐름은 출고확정·반품 실적(WMS) → `sales_confirmation_lines`(OMS) → ERP `confirmation_candidates` → `vouchers` 이고 정산서는 그 확정 라인을 거래처·채널 단위로 묶은 것입니다.
+
+판매 정산에서 주로 쓰는 컬럼은 다음과 같습니다.
+
+| 컬럼 | 판매 정산에서의 의미 |
+| --- | --- |
+| `line_type` | `SALE`(출고), `RETURN`(반품 차감, 음수), `SHIPPING`(고객 부담 배송비), `ADJUST`(확정 후 보정) |
+| `source_type`, `source_id` | `OUTBOUND_LINE`·`RETURN_LINE`(라인 ID), 배송비는 `OUTBOUND_ORDER`·`RETURN_REQUEST` |
+| `channel_id`, `order_id`, `order_line_id` | 자사몰·외부몰·B2B 채널과 원 주문 라인 |
+| `gross_amount`, `discount_amount` | 상품금액, 판매자 부담 할인(쿠폰 안분액) |
+| `amount` | 순매출(부가세 포함, `vat_included = TRUE`), 차감은 음수 |
+| `tax_type`, `evidence_type` | 과세 구분(`TAXABLE`/`EXEMPT`/`ZERO_RATE`), 증빙 유형 |
+| `basis_date`, `origin_period` | 매출 인식 기준일, 반품 차감 시 원 출고월 |
+
 ```sql
-CREATE TABLE sales_settlement_lines (
-  id BIGINT PRIMARY KEY,
-  settlement_id BIGINT NULL,                -- 확정 전에는 NULL 가능
-  channel_id BIGINT NOT NULL,               -- 자사몰 / 외부몰 / B2B
-  partner_id BIGINT NOT NULL,               -- 매출 거래처
-  order_id BIGINT NOT NULL,
-  order_line_id BIGINT NOT NULL,
-  line_type VARCHAR(20) NOT NULL,           -- SALE / RETURN / SHIPPING / ADJUST
-  source_type VARCHAR(30) NOT NULL,         -- OUTBOUND_LINE / RETURN_LINE / MANUAL
-  source_id BIGINT NOT NULL,
-  qty DECIMAL(18, 3) NOT NULL,              -- 차감은 음수
-  gross_amount DECIMAL(18, 0) NOT NULL,     -- 상품금액
-  discount_amount DECIMAL(18, 0) NOT NULL,  -- 판매자 부담 할인
-  net_amount DECIMAL(18, 0) NOT NULL,       -- 순매출(부가세 포함)
-  tax_type VARCHAR(10) NOT NULL,            -- TAXABLE / EXEMPT / ZERO
-  evidence_type VARCHAR(20) NOT NULL,       -- TAX_INVOICE / CARD / CASH_RECEIPT / OTHER(증빙 유형)
-  biz_date DATE NOT NULL,                   -- 매출 인식 기준일
-  origin_period CHAR(7) NULL,               -- 원 출고월
-  created_at TIMESTAMP NOT NULL,
-  UNIQUE (line_type, source_type, source_id),
-  INDEX idx_ssl_period (partner_id, biz_date)
-);
+-- 6월 채널 3 판매 정산: 라인 유형·증빙 유형별 합계
+SELECT sl.line_type, sl.evidence_type, SUM(sl.amount) AS amount
+FROM settlement_lines sl
+WHERE sl.settlement_type = 'SALES'
+  AND sl.channel_id = 3
+  AND sl.basis_date BETWEEN DATE '2026-06-01' AND DATE '2026-06-30'
+GROUP BY sl.line_type, sl.evidence_type;
 ```
 
-`net_amount` 는 부가세 포함 금액으로 저장하고, 공급가액·세액은 세금계산서 단계에서 합계 기준으로 나눕니다. 라인마다 세액을 나눠 저장하면 합계 시 원 단위 차이가 생깁니다. 자세한 내용은 [세금계산서](./tax-invoice.md)를 참고합니다.
+`amount` 는 부가세 포함 금액으로 저장하고, 공급가액·세액은 세금계산서 단계에서 합계 기준으로 나눕니다. 라인마다 세액을 나눠 저장하면 합계 시 원 단위 차이가 생깁니다. 자세한 내용은 [세금계산서](./tax-invoice.md)를 참고합니다.
 
 정산 라인에는 증빙 유형(`evidence_type`: 세금계산서, 신용카드, 현금영수증, 기타)을 함께 둡니다. 부가세 신고서는 매출을 증빙 유형별로 나눠 적으므로, 라인을 증빙 유형별로 합계하면 세금계산서 발급 합계, 카드·현금영수증 승인 합계, 외부몰 판매처럼 별도 증빙이 없는 기타 매출과 각각 대사할 수 있습니다. 외부몰 판매분의 증빙 구분은 결제수단 정보가 정산 데이터로 넘어오는지에 따라 달라지므로 채널별로 확인합니다.
 

@@ -14,7 +14,7 @@ sidebar_label: 정산 개요
 | --- | --- | --- |
 | 매출 정산 | 고객, 외부몰, 매장 판매에 대해 받을 금액 | [판매 정산](./sales-settlement.md) |
 | 매입 정산 | 공급사에 지급할 금액 | [매입 정산](./purchase-settlement.md) |
-| 배송비 정산 | 택배사에 줄 운임, 고객이 낸 배송비 | [플랫폼 수수료](./platform-fee.md) |
+| 배송비 정산 | 택배사에 줄 운임, 고객이 낸 배송비 | 택배 운임: [TMS](../delivery-return/tms.md), [택배사 연동](../integration/courier.md) / 고객 배송비 매출: [판매 정산](./sales-settlement.md) |
 | 플랫폼·PG 수수료 | 외부몰 판매 수수료, 결제 수수료 | [플랫폼 수수료](./platform-fee.md), [결제 대사](./payment-reconciliation.md) |
 | 환불·반품 보정 | 취소, 반품으로 인한 매출 차감 | [판매 정산](./sales-settlement.md) |
 
@@ -99,40 +99,71 @@ stateDiagram-v2
 
 ## 데이터 모델 개요
 
+정산 데이터는 유형과 관계없이 헤더 `settlements` 와 라인 `settlement_lines` 두 테이블에 쌓고, 유형은 `settlement_type` 으로 구분합니다. 매출·매입 정산을 별도 라인 테이블로 나누면 보정·마감·대사 로직이 유형마다 복제되기 때문입니다. 테이블과 상태값 기준은 [데이터 사전](../dev-notes/data-dictionary.md)을 따릅니다.
+
+| settlement_type | 거래처 | 주요 line_type | 기준일(`basis_date`) |
+| --- | --- | --- | --- |
+| `SALES` | 고객, B2B 거래처, 외부몰(내부 매출) | SALE, RETURN, SHIPPING, ADJUST | 출고확정일 또는 배송완료일(회계 정책) |
+| `PURCHASE` | 공급사 | INBOUND, RETURN, PRICE_ADJ, REBATE | 입고확정일, 공급사 반품 출고일 |
+| `CHANNEL` | 외부몰 | SALE, RETURN, SHIPPING, FEE, ADJUST(정산서 행) | 구매확정일 |
+| `PG` | PG사 | SALE, RETURN(승인·취소), FEE | 승인일·취소일 |
+
+매출 데이터는 한 방향으로 흐릅니다. **출고확정·반품 실적(WMS) → `sales_confirmation_lines`(OMS, [판매 확정](../order-sales/sales-confirmation.md)) → ERP `confirmation_candidates` → `vouchers`(전표, [매입/매출](../erp/purchase-sales.md))** 이고, 거래처·채널 단위 집계는 같은 확정 라인을 `settlements` + `settlement_lines`(정산서)로 묶습니다. `SALES` 정산 라인은 `CONFIRMED` 된 판매 확정 라인에서 만들고, `source_type`, `source_id` 는 판매 확정 라인과 같은 원천 실적 값을 그대로 가져와 역추적 키를 공유합니다.
+
 ```sql
 CREATE TABLE settlements (
   id BIGINT PRIMARY KEY,
   settlement_no VARCHAR(30) NOT NULL,       -- 정산번호
-  settlement_type VARCHAR(20) NOT NULL,     -- SALES / PURCHASE / MALL / PG
+  settlement_type VARCHAR(20) NOT NULL,     -- SALES / PURCHASE / CHANNEL / PG
   partner_id BIGINT NOT NULL,               -- 거래처(고객, 공급사, 외부몰, PG사)
+  channel_id BIGINT NULL,                   -- SALES·CHANNEL 정산의 판매 채널
   period_from DATE NOT NULL,                -- 정산 기간 시작
   period_to DATE NOT NULL,                  -- 정산 기간 종료
-  basis_date_type VARCHAR(20) NOT NULL,     -- SHIPPED / DELIVERED / PURCHASE_CONFIRMED
-  status VARCHAR(20) NOT NULL,              -- DRAFT ~ SETTLED
+  basis_date_type VARCHAR(20) NOT NULL,     -- SHIPPED / DELIVERED / PURCHASE_CONFIRMED / INBOUND_CONFIRMED / PG_APPROVED
+  status VARCHAR(20) NOT NULL,              -- DRAFT / CALCULATED / REVIEWING / CONFIRMED / SETTLED / CANCELED
   supply_amount DECIMAL(18, 0) NOT NULL,    -- 공급가액 합계
   vat_amount DECIMAL(18, 0) NOT NULL,       -- 세액 합계
   total_amount DECIMAL(18, 0) NOT NULL,     -- 합계
   confirmed_at TIMESTAMP NULL,
   confirmed_by BIGINT NULL,
+  version INT NOT NULL,                     -- 상태 전이 경합 방지
   UNIQUE (settlement_no),
   UNIQUE (settlement_type, partner_id, period_from, period_to)
 );
 
 CREATE TABLE settlement_lines (
   id BIGINT PRIMARY KEY,
-  settlement_id BIGINT NOT NULL,
-  line_type VARCHAR(20) NOT NULL,           -- SALE / RETURN / FEE / SHIPPING / ADJUST
-  source_type VARCHAR(30) NOT NULL,         -- OUTBOUND / RETURN / INBOUND / MANUAL
-  source_id BIGINT NOT NULL,                -- 원천 문서 ID
-  basis_date DATE NOT NULL,                 -- 귀속 기준일
-  amount DECIMAL(18, 0) NOT NULL,           -- 부호 포함(차감은 음수)
-  adjusts_line_id BIGINT NULL,              -- 보정 대상 원 라인
+  settlement_id BIGINT NULL,                -- 정산서에 묶이기 전(수집 단계)에는 NULL
+  settlement_type VARCHAR(20) NOT NULL,     -- 헤더와 같은 값, 헤더 배정 전 집계·중복 방지용
+  partner_id BIGINT NOT NULL,
+  channel_id BIGINT NULL,
+  line_type VARCHAR(20) NOT NULL,           -- SALE / RETURN / SHIPPING / INBOUND / PRICE_ADJ / REBATE / FEE / ADJUST
+  source_type VARCHAR(30) NOT NULL,         -- OUTBOUND_LINE / RETURN_LINE / OUTBOUND_ORDER / RETURN_REQUEST / INBOUND_LINE / RETURN_OUT_LINE / STATEMENT_ROW / PG_TXN / MANUAL
+  source_id BIGINT NOT NULL,                -- 원천 ID(라인 단위가 원칙)
+  order_id BIGINT NULL,                     -- 매출 계열: 주문
+  order_line_id BIGINT NULL,                -- 매출 계열: 주문 라인
+  po_line_id BIGINT NULL,                   -- 매입 계열: 발주 라인
+  product_id BIGINT NULL,
+  qty DECIMAL(18, 3) NULL,                  -- 차감은 음수, FEE 등 금액 전용 라인은 NULL
+  unit_price DECIMAL(18, 2) NULL,           -- 적용 단가 스냅샷
+  gross_amount DECIMAL(18, 0) NULL,         -- 매출 계열: 상품금액
+  discount_amount DECIMAL(18, 0) NULL,      -- 매출 계열: 판매자 부담 할인
+  amount DECIMAL(18, 0) NOT NULL,           -- 정산 금액, 부호 포함(차감은 음수)
+  vat_included BOOLEAN NOT NULL,            -- amount의 부가세 포함 여부(매출 계열 TRUE, 매입 계열 FALSE)
+  tax_type VARCHAR(10) NOT NULL,            -- TAXABLE / EXEMPT / ZERO_RATE
+  evidence_type VARCHAR(20) NULL,           -- TAX_INVOICE / CARD / CASH_RECEIPT / OTHER(매출 증빙 유형)
+  basis_date DATE NOT NULL,                 -- 정산 기준일(헤더 basis_date_type 기준, KST 업무일자)
   origin_period CHAR(7) NULL,               -- 소급 정정 시 원 귀속월(YYYY-MM)
-  UNIQUE (line_type, source_type, source_id)
+  adjusts_line_id BIGINT NULL,              -- 보정 대상 원 라인
+  created_at TIMESTAMP NOT NULL,
+  UNIQUE (settlement_type, line_type, source_type, source_id)
 );
+
+CREATE INDEX idx_sl_partner_basis ON settlement_lines (settlement_type, partner_id, basis_date);
+CREATE INDEX idx_sl_settlement ON settlement_lines (settlement_id);
 ```
 
-`UNIQUE (line_type, source_type, source_id)` 는 같은 출고 실적이 두 번 정산되는 것을 막는 핵심 제약입니다. 정산 배치가 재실행되거나 동시에 돌더라도 중복 라인이 생기지 않습니다.
+`UNIQUE (settlement_type, line_type, source_type, source_id)` 는 같은 출고 실적이 두 번 정산되는 것을 막는 핵심 제약입니다. 정산 배치가 재실행되거나 동시에 돌더라도 중복 라인이 생기지 않습니다. 유형별로 추가로 쓰는 컬럼과 계산 방식은 [판매 정산](./sales-settlement.md), [매입 정산](./purchase-settlement.md)에서 설명합니다.
 
 ## 보정과 소급 정정 원칙
 
@@ -154,7 +185,7 @@ CREATE TABLE settlement_lines (
 | 같은 출고가 두 번 정산 | 배치 재실행, 중복 이벤트 | 원천 기준 유니크 제약, 멱등 처리 |
 | 과거 수수료율로 재계산 불가 | 기준정보를 덮어쓰기로 관리 | 유효기간(`valid_from`, `valid_to`) 이력 관리 |
 | 확정 후 단가 오류 발견 | 단가 마스터 입력 실수 | 차액만 보정 라인으로 반영 |
-| 기간 경계 건 누락 | 기준일 시각을 UTC/KST 혼용 | 업무일자(`biz_date`) 컬럼을 별도 저장 |
+| 기간 경계 건 누락 | 기준일 시각을 UTC/KST 혼용 | 정산 기준일(`basis_date`)을 KST 업무일자로 계산해 별도 저장 |
 
 ## 개발 체크리스트
 

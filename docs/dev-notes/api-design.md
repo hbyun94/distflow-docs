@@ -96,7 +96,7 @@ HTTP 상태는 분류만 표현하고, 업무 판단은 `code`로 합니다. 클
   "code": "INVALID_STATUS_TRANSITION",
   "message": "출고 상태가 PICKING이라 확정할 수 없습니다.",
   "detail": {
-    "outboundId": "OB-20261126-0042",
+    "outboundNo": "OB-20261126-0042",
     "currentStatus": "PICKING",
     "allowedFrom": ["PACKED"]
   },
@@ -121,14 +121,14 @@ HTTP 상태는 분류만 표현하고, 업무 판단은 `code`로 합니다. 클
 {
   "summary": { "requested": 3, "succeeded": 2, "failed": 1 },
   "results": [
-    { "outboundId": "OB-0041", "status": "SUCCEEDED" },
-    { "outboundId": "OB-0042", "status": "SUCCEEDED" },
-    { "outboundId": "OB-0043", "status": "FAILED", "code": "INVALID_STATUS_TRANSITION" }
+    { "outboundNo": "OB-0041", "status": "SUCCEEDED" },
+    { "outboundNo": "OB-0042", "status": "SUCCEEDED" },
+    { "outboundNo": "OB-0043", "status": "FAILED", "code": "INVALID_STATUS_TRANSITION" }
   ]
 }
 ```
 
-일괄 요청의 멱등키에서 항목별 키(`{배치키}:{outboundId}`)를 파생해 저장하면 재시도 때 성공 항목이 다시 처리되지 않습니다.
+일괄 요청의 멱등키에서 항목별 키(`{배치키}:{outboundNo}`)를 파생해 저장하면 재시도 때 성공 항목이 다시 처리되지 않습니다.
 
 ## 페이지네이션
 
@@ -140,7 +140,7 @@ HTTP 상태는 분류만 표현하고, 업무 판단은 `code`로 합니다. 클
 계속 쌓이는 데이터를 증분으로 가져가는 API는 커서 방식으로 만듭니다.
 
 ```http
-GET /api/stock-ledger?warehouseId=WH-01&postingDateFrom=2026-11-01&limit=500&after=987654
+GET /api/stock-ledger?warehouseId=1&postingDateFrom=2026-11-01&limit=500&after=987654
 ```
 
 ```json
@@ -167,11 +167,11 @@ PDA 앱은 기기 업데이트가 늦어 구버전이 몇 주씩 남으므로, �
 
 ## PDA API 기준
 
-PDA API는 네트워크 재시도와 중복 스캔이 빈번합니다. 요청에는 작업 ID, 스캔 대상, 스캔 시각, 기기 ID, 멱등 키를 포함합니다.
+PDA API는 네트워크 재시도와 중복 스캔이 빈번합니다. 요청에는 작업 번호, 스캔 대상, 스캔 시각, 기기 ID, 멱등 키를 포함합니다.
 
 ```json
 {
-  "taskId": "PICK-1001",
+  "taskNo": "PICK-1001",
   "scanCode": "8801234567893",
   "deviceId": "PDA-17",
   "scannedAt": "2026-06-16T09:12:30+09:00",

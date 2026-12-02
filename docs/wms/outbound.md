@@ -27,19 +27,11 @@ flowchart LR
   G --> I["ERP 실적 전송"]
 ```
 
-## 단계별 설명
+## 단계 요약
 
-| 단계 | 설명 | 주요 데이터 |
-| --- | --- | --- |
-| 주문 접수 | OMS 또는 ERP에서 주문이 생성됨 | 주문번호, 상품, 수량 |
-| 출고 요청 | WMS에 창고 출고가 요청됨 | 출고 요청번호, 창고 |
-| 출고 지시 | 작업자에게 피킹 작업이 배정됨 | 피킹 리스트, 로케이션 |
-| 피킹 | 작업자가 상품을 집음 | 피킹 수량, PDA 스캔 |
-| 검수 | 주문과 실제 상품을 대조함 | 검수 결과, 오류 사유 |
-| 패킹 | 배송 단위로 포장함 | 박스, 송장, 패킹 수량 |
-| 출고확정 | 재고 차감과 출고 실적을 확정함 | 수불 원장, ERP 연동 |
+출고 요청 → 할당(출고 지시) → 피킹 → (검수) → 패킹 → 출고확정 순서로 진행합니다. 단계별 작업 방식, 피킹 경로, 검수 방식, PDA 스캔 위치는 [피킹·검수·패킹](./picking-packing-inspection.md)과 [출고 스캔](../pda/outbound-scan.md)을 기준으로 하고, 이 문서는 출고 헤더 상태와 재고·연동 반영 시점을 다룹니다.
 
-## 상태값 예시
+## 출고 상태
 
 ```mermaid
 stateDiagram-v2
@@ -48,17 +40,39 @@ stateDiagram-v2
   ALLOCATED --> PICKING: 피킹 시작
   PICKING --> PICKED: 피킹 완료
   PICKED --> INSPECTING: 검수 시작
-  INSPECTING --> INSPECTED: 검수 완료
-  INSPECTED --> PACKING: 패킹 시작
-  PACKING --> PACKED: 패킹 완료
+  INSPECTING --> PACKED: 검수 후 패킹 완료
+  PICKED --> PACKED: 검수 생략 시 패킹 완료
   PACKED --> CONFIRMED: 출고확정
-  REQUESTED --> CANCELED: 출고 전 취소
-  PICKING --> CANCEL_REQUESTED: 작업 중 취소 요청
+  REQUESTED --> CANCELED: 할당 전 취소
+  ALLOCATED --> CANCELED: 할당 해제
+  PICKING --> CANCEL_REQUESTED: 작업 중 취소
+  PICKED --> CANCEL_REQUESTED: 작업 중 취소
+  INSPECTING --> CANCEL_REQUESTED: 작업 중 취소
+  PACKED --> CANCEL_REQUESTED: 작업 중 취소
+  CANCEL_REQUESTED --> CANCELED: 원위치 작업 완료
+  CONFIRMED --> [*]
+  CANCELED --> [*]
 ```
+
+| 상태 | 의미 | 재고 영향 | 취소 처리 |
+| --- | --- | --- | --- |
+| `REQUESTED` | OMS 출고 요청 수신 | 없음 (창고 단위 예약은 OMS에서 이미 잡힘) | 바로 `CANCELED` |
+| `ALLOCATED` | 로케이션·로트 할당, 피킹 지시 생성 | `reserved_qty` → `picking_qty` 이동 | 바로 `CANCELED`, 할당 해제(`picking_qty` 복원) |
+| `PICKING` | 피킹 진행 중 | 없음 | `CANCEL_REQUESTED` |
+| `PICKED` | 피킹 완료, 검수·패킹 대기 | 없음 | `CANCEL_REQUESTED` |
+| `INSPECTING` | 검수 진행 중 (검수를 별도 단계로 둘 때만) | 없음 | `CANCEL_REQUESTED` |
+| `PACKED` | 패킹·송장 연결 완료 | 없음 | `CANCEL_REQUESTED` |
+| `CONFIRMED` | 출고확정 | `OUTBOUND_CONFIRM` 수불, `picking_qty`·`on_hand_qty` 감소 | 취소 불가. 반품 또는 [확정 취소](./confirmation-cancel.md)(`OUTBOUND_CANCEL`) |
+| `CANCEL_REQUESTED` | 작업 중 취소 접수, 피킹분 되돌림 작업 진행 | 원위치 완료 전까지 `picking_qty` 유지 | 되돌림 완료 후 `CANCELED` |
+| `CANCELED` | 출고 취소 완료 | 할당분 해제, OMS에 `CANCEL_RESULT` 회신 | - |
+
+`CANCEL_REQUESTED`는 되돌아갈 수 없는 상태입니다. 피킹한 상품을 원 로케이션(또는 지정 반납 로케이션)에 다시 적치하는 되돌림 작업이 끝나야 `CANCELED`가 되며, 그 사이 출고확정 API는 거부합니다. 검수를 별도 단계로 두지 않는 센터는 `INSPECTING`을 쓰지 않고 `PICKED`에서 바로 `PACKED`로 갑니다.
 
 ## 재고 차감 타이밍
 
 출고 재고 차감은 시스템 정책에 따라 다르지만, 실무에서는 출고확정 시점에 실제 재고를 차감하는 방식이 추적에 유리합니다. 주문 시점에는 예약재고를 잡고, 출고확정 시점에 수불 원장을 생성합니다.
+
+출고확정 트랜잭션에서는 `stock_ledger`에 `OUTBOUND_CONFIRM` 수불(`source_type = 'OUTBOUND'`, `source_id` = 출고 라인 ID)을 남기고, 같은 `stock_snapshots` 행의 `picking_qty`와 `on_hand_qty`를 확정 수량만큼 함께 줄입니다(예약 단계의 `reserved_qty`는 할당 때 이미 `picking_qty`로 옮겨졌으므로 다시 빼지 않습니다).
 
 | 시점 | 장점 | 주의점 |
 | --- | --- | --- |
@@ -68,19 +82,13 @@ stateDiagram-v2
 
 ## 출고 취소와 부분 출고
 
-출고 전에는 요청 자체를 취소할 수 있습니다. 피킹 중에는 작업 중단과 상품 회수가 필요합니다. 출고확정 이후에는 출고 취소보다 반품 또는 역수불 처리로 추적합니다.
+`REQUESTED`·`ALLOCATED`에서는 요청 자체를 바로 취소합니다. `PICKING`~`PACKED`에서는 `CANCEL_REQUESTED`로 바꾸고 작업 중단과 상품 원위치가 끝난 뒤 `CANCELED`로 닫습니다. 출고확정 이후에는 출고 취소가 아니라 반품 또는 역수불(`OUTBOUND_CANCEL`) 처리로 추적합니다.
 
 부분 출고는 주문 수량 전체를 한 번에 출고하지 못하는 경우에 사용합니다. 주문 헤더 상태와 출고 라인 상태를 분리해야 일부 완료, 일부 보류, 일부 취소를 표현할 수 있습니다.
 
 ## PDA 스캔 연동
 
-PDA는 피킹, 검수, 패킹 단계에서 오출고를 막는 핵심 도구입니다.
-
-| 위치 | 스캔 대상 | 목적 |
-| --- | --- | --- |
-| 피킹 | 로케이션, 상품 바코드 | 올바른 위치와 상품 확인 |
-| 검수 | 상품 바코드, 수량 | 주문과 실제 상품 대조 |
-| 패킹 | 박스, 송장 | 포장 단위와 배송 정보 연결 |
+PDA는 피킹(로케이션·상품), 검수(상품·수량), 패킹(박스·송장) 단계에서 오출고를 막습니다. 스캔 위치와 차단 규칙은 [피킹·검수·패킹](./picking-packing-inspection.md#pda-스캔이-필요한-위치)과 [출고 스캔](../pda/outbound-scan.md)을 따릅니다.
 
 ## ERP/WMS/TMS 연동
 
@@ -125,11 +133,31 @@ Content-Type: application/json
 
 ## 실무에서 자주 생기는 문제
 
-- 주문은 취소됐지만 WMS 출고 지시가 이미 내려간다.
-- 피킹은 완료됐지만 검수에서 수량 차이가 발견된다.
-- 출고확정은 성공했지만 ERP 실적 전송이 실패한다.
-- 부분 출고를 주문 헤더 상태 하나로 표현해 상태가 꼬인다.
-- PDA 중복 스캔으로 피킹 수량이 실제보다 크게 기록된다.
+- 주문은 취소됐지만 WMS 출고 지시가 이미 내려갑니다.
+- 피킹은 완료됐지만 검수에서 수량 차이가 발견됩니다.
+- 출고확정은 성공했지만 ERP 실적 전송이 실패합니다.
+- 부분 출고를 주문 헤더 상태 하나로 표현해 상태가 꼬입니다.
+- PDA 중복 스캔으로 피킹 수량이 실제보다 크게 기록됩니다.
+
+## 예외·장애 케이스
+
+| 상황 | 원인 | 처리 방법 |
+| --- | --- | --- |
+| 피킹 중 주문 취소 | OMS 취소가 작업 시작 후 도착 | `CANCEL_REQUESTED`로 전환, 되돌림 작업 완료 후 `CANCELED`와 `CANCEL_RESULT` 회신 |
+| 취소 요청 시 이미 출고확정 | 취소와 확정 경합 | 취소 실패(`CANCEL_RESULT` 실패) 회신, OMS는 반품 절차로 안내 |
+| 출고확정 API 중복 호출 | 재전송, 더블클릭 | 멱등키(`idempotencyKey`)로 기존 결과 반환, 수불 중복 생성 금지 |
+| 일부 라인 결품 | 로케이션 재고 부족 | 재할당, 불가 시 결품 라인 제외하고 부분 출고확정 |
+| 확정 후 ERP·TMS 전송 실패 | 외부 장애 | 출고 상태는 `CONFIRMED` 유지, `interface_messages`만 재시도 |
+| 송장 없는 박스 | 패킹 누락 | 출고확정 차단 |
+
+## 개발 체크리스트
+
+- [ ] 출고 상태 전이를 서버에서 검증하고 `CANCEL_REQUESTED` 중 확정을 거부합니다.
+- [ ] 할당 시 `reserved_qty`를 `picking_qty`로 옮기고, 확정 시 `picking_qty`와 `on_hand_qty`를 함께 줄입니다.
+- [ ] 출고확정은 `OUTBOUND_CONFIRM` 수불과 현재고 갱신을 한 트랜잭션에서 처리합니다.
+- [ ] 출고확정 API는 멱등키를 받습니다.
+- [ ] 부분 출고는 헤더가 아니라 라인 수량으로 표현합니다.
+- [ ] 확정 이후 되돌림은 반품 또는 `OUTBOUND_CANCEL` 역수불로만 처리합니다.
 
 ## 관련 문서 링크
 

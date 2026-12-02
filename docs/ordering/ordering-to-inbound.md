@@ -56,7 +56,7 @@ CREATE TABLE asn_lines (
   po_line_id       BIGINT       NOT NULL,            -- 발주 라인 참조
   product_id       BIGINT       NOT NULL,
   shipped_qty      DECIMAL(18,3) NOT NULL,
-  lot_no           VARCHAR(50)  NULL,
+  lot_no           VARCHAR(50)  NOT NULL DEFAULT '-', -- 로트 미관리 품목은 '-'
   expiry_date      DATE         NULL,
   UNIQUE (asn_id, po_line_id, lot_no)
 );
@@ -109,14 +109,15 @@ CREATE INDEX idx_iol_po_line ON inbound_order_lines (po_line_id);
 
 ```sql
 UPDATE purchase_order_lines
-   SET line_status  = CASE   -- MySQL은 SET을 왼쪽부터 평가하므로 상태를 먼저 계산
+   SET received_qty = received_qty + :confirmed_qty,
+       line_status  = CASE   -- PostgreSQL의 SET 우변은 모두 갱신 전 값을 참조
          WHEN received_qty + :confirmed_qty + canceled_qty + closed_qty >= ordered_qty
-           THEN 'RECEIVED' ELSE 'PARTIALLY_RECEIVED' END,
-       received_qty = received_qty + :confirmed_qty
+           THEN 'RECEIVED' ELSE 'PARTIALLY_RECEIVED' END
  WHERE id = :po_line_id
    AND line_status IN ('OPEN', 'PARTIALLY_RECEIVED')
    AND received_qty + :confirmed_qty <= ordered_qty * (1 + :over_tolerance);
 -- 영향 행 0건이면 마감된 발주이거나 허용률 초과이므로 예외 큐로 보냄
+-- MySQL에서는 SET을 왼쪽부터 평가해 앞에서 바꾼 received_qty가 CASE에 반영되므로 line_status를 먼저 둔다
 ```
 
 WMS 실적은 재전송될 수 있으므로 `(inbound_order_line_id, confirm_seq)`를 멱등 키로 받아 같은 실적이 두 번 누계되지 않게 해야 합니다. 입고확정 취소가 오면 누계를 빼는 역실적으로 처리하고 원래 행을 지우지 않습니다.

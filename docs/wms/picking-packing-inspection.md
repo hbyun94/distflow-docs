@@ -42,7 +42,7 @@ sidebar_label: 피킹·검수·패킹
 
 ## 피킹 경로
 
-피킹 리스트는 상품 순서가 아니라 **로케이션 동선 순서**로 정렬해야 합니다. 로케이션 코드를 `존-통로-랙-단`처럼 설계해 두면 문자열 정렬만으로 대부분의 동선이 나옵니다([로케이션](./location.md)).
+피킹 리스트는 상품 순서가 아니라 **로케이션 동선 순서**로 정렬해야 합니다. 로케이션 코드는 [로케이션](./location.md)의 `존-랙-단-칸`(예: `A-03-2-05`) 체계를 따르지만, 코드 문자열 정렬은 지그재그 통로나 존 간 이동을 반영하지 못하므로 동선 순서는 `locations.pick_sequence` 값으로 정렬합니다. 피킹 라인의 `route_seq`는 할당 시점에 이 값을 복사해 둔 것입니다.
 
 통로를 번갈아 끝까지 통과하는 S자 경로가 구현이 단순하고 피킹 밀도가 높을 때 유리하며, 통로당 피킹 건수가 적으면 같은 입구로 되돌아 나오는 리턴 경로가 짧습니다. 같은 상품이 여러 로케이션에 있으면 선입선출, 유통기한, 잔량 소진, 동선 중 우선순위를 할당 규칙으로 정합니다.
 
@@ -79,8 +79,10 @@ stateDiagram-v2
   RE_PICKING_REQUIRED --> PICKING
   INSPECTED --> PACKING
   PACKING --> PACKED
-  PACKED --> OUTBOUND_CONFIRMED
+  PACKED --> [*]
 ```
+
+위 상태는 피킹·검수 작업(태스크) 단위 상태입니다. 출고 헤더(`outbound_orders.status`)는 이와 별도로 `PICKING → PICKED → (INSPECTING) → PACKED → CONFIRMED`로 진행하며, 출고확정은 출고 상태 `CONFIRMED`로만 표현합니다([출고 프로세스](./outbound.md)).
 
 ## PDA 스캔이 필요한 위치
 
@@ -132,6 +134,8 @@ stateDiagram-v2
 
 ## DB 설계
 
+피킹 테이블의 정식 정의는 이 문서입니다. PDA가 쓰는 라인 상태, 로케이션 확인 시각, 낙관적 락 컬럼도 여기에 포함하며, [출고 스캔](../pda/outbound-scan.md)은 이 DDL을 기준으로 PDA 관점만 설명합니다.
+
 ```sql
 CREATE TABLE picking_tasks (
   id              BIGINT PRIMARY KEY,
@@ -144,25 +148,32 @@ CREATE TABLE picking_tasks (
   assigned_to     BIGINT       NULL,                -- 작업자
   started_at      TIMESTAMP    NULL,
   completed_at    TIMESTAMP    NULL,
-  version         INT          NOT NULL DEFAULT 0,  -- 작업자 중복 배정 방지
-  UNIQUE (task_no),
-  INDEX idx_pt_status (warehouse_id, status)
+  version         BIGINT       NOT NULL DEFAULT 0,  -- 작업자 중복 배정 방지
+  UNIQUE (task_no)
 );
+CREATE INDEX idx_pt_status ON picking_tasks (warehouse_id, status);
 
 CREATE TABLE picking_task_lines (
-  id                    BIGINT PRIMARY KEY,
-  picking_task_id       BIGINT        NOT NULL,
-  outbound_order_line_id BIGINT       NOT NULL,
-  product_id            BIGINT        NOT NULL,
-  location_id           BIGINT        NOT NULL,       -- 할당된 피킹 로케이션
-  lot_no                VARCHAR(40)   NULL,
-  route_seq             INT           NOT NULL,       -- 동선 순서
-  plan_qty              DECIMAL(18,3) NOT NULL,
-  picked_qty            DECIMAL(18,3) NOT NULL DEFAULT 0,
-  short_qty             DECIMAL(18,3) NOT NULL DEFAULT 0, -- 결품
-  INDEX idx_ptl_task (picking_task_id, route_seq)
+  id                     BIGINT PRIMARY KEY,
+  picking_task_id        BIGINT        NOT NULL,
+  outbound_order_line_id BIGINT        NOT NULL,
+  product_id             BIGINT        NOT NULL,
+  location_id            BIGINT        NOT NULL,       -- 할당된 피킹 로케이션
+  lot_no                 VARCHAR(50)   NOT NULL DEFAULT '-', -- '-'면 로트 무관
+  route_seq              INT           NOT NULL,       -- 동선 순서 (할당 시 locations.pick_sequence 복사)
+  plan_qty               DECIMAL(18,3) NOT NULL,       -- 지시 수량
+  picked_qty             DECIMAL(18,3) NOT NULL DEFAULT 0,
+  short_qty              DECIMAL(18,3) NOT NULL DEFAULT 0, -- 결품
+  line_status            VARCHAR(20)   NOT NULL,       -- READY, PICKING, PICKED, SHORT, CANCELED
+  location_confirmed_at  TIMESTAMP     NULL,           -- PDA 로케이션 확인 스캔 시각
+  version                BIGINT        NOT NULL DEFAULT 0, -- 낙관적 락 (PDA 동시 반영)
+  CHECK (picked_qty >= 0 AND short_qty >= 0),
+  CHECK (picked_qty + short_qty <= plan_qty)
 );
+CREATE INDEX idx_ptl_task ON picking_task_lines (picking_task_id, route_seq);
 ```
+
+`CHECK` 제약은 PDA 검증을 우회한 초과 반영을 DB에서 막는 마지막 방어선입니다. 스캔 반영은 `UPDATE ... SET picked_qty = picked_qty + ? WHERE id = ? AND picked_qty + ? + short_qty <= plan_qty`처럼 조건부 갱신으로 처리합니다.
 
 검수 결과는 `inspection_results`(검수 방식, 예상·실측 중량, PASS/FAIL/HOLD, 실패 사유)에, 포장 단위는 `packing_boxes`(박스 번호, 박스 규격, 송장 번호 유니크)에 저장합니다. 송장 번호가 비어 있는 박스는 출고 확정을 차단합니다. 박스와 출고 라인은 합포장 때문에 다대다 관계이므로 `packing_box_items(box_id, outbound_order_line_id, qty)` 연결 테이블을 둡니다. PDA 스캔 이력은 `scan_logs`에 남기고, 피킹 수량은 스캔 로그를 집계한 결과와 일치해야 합니다.
 

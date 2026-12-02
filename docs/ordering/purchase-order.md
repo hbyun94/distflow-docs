@@ -44,8 +44,11 @@ stateDiagram-v2
   DRAFT --> PENDING_APPROVAL: 상신
   PENDING_APPROVAL --> DRAFT: 반려
   PENDING_APPROVAL --> APPROVED: 승인
+  APPROVED --> PENDING_APPROVAL: 수정 후 재상신
   APPROVED --> SENT: 공급사 전송
   SENT --> CONFIRMED: 납기 회신
+  SENT --> PARTIALLY_RECEIVED: 회신 없이 일부 입고확정
+  SENT --> RECEIVED: 회신 없이 전량 입고확정
   CONFIRMED --> PARTIALLY_RECEIVED: 일부 입고확정
   CONFIRMED --> RECEIVED: 전량 입고확정
   PARTIALLY_RECEIVED --> RECEIVED: 잔량 입고
@@ -61,13 +64,15 @@ stateDiagram-v2
 | --- | --- | --- |
 | `DRAFT` | 작성 중 | 자유 수정, 삭제, 상신 |
 | `PENDING_APPROVAL` | 결재 진행 | 승인, 반려 |
-| `APPROVED` | 내부 확정, 미전송 | 전송, 취소 |
-| `SENT` | 공급사 전송 완료 | 차수 변경, 취소 요청 |
+| `APPROVED` | 내부 확정, 미전송 | 전송, 수정(수정 시 `PENDING_APPROVAL`로 재상신), 취소 |
+| `SENT` | 공급사 전송 완료 | 차수 변경, 취소 요청, 입고 예정 생성·입고(납기 회신 없는 공급사) |
 | `CONFIRMED` | 공급사가 수량·납기 회신 | 입고 예정 생성, 차수 변경 |
 | `PARTIALLY_RECEIVED` | 일부 입고확정 | 잔량 입고, 잔량 마감, 수량 감소(입고 누계 이상) |
 | `RECEIVED` | 전량 입고 | 매입 확정 대기 |
 | `CLOSED` | 더 이상 입고 받지 않음 | 조회만 |
 | `CANCELED` | 입고 없이 종료 | 조회만 |
+
+납기 회신을 하지 않는 공급사(전화·메일 주문, 소규모 거래처)도 많으므로 `CONFIRMED`를 거치지 않고 `SENT`에서 바로 입고 상태로 갈 수 있어야 합니다. 이때 `confirmed_qty`는 NULL로 두고 입고 예정은 발주 잔량 기준으로 만듭니다.
 
 헤더 상태는 라인 상태에서 파생됩니다. 라인 중 하나라도 입고가 있으면 `PARTIALLY_RECEIVED`이고, 모든 라인이 `RECEIVED`·`CLOSED`·`CANCELED` 중 하나이면 헤더를 종료 상태로 올립니다. 입고가 한 건이라도 생긴 발주는 `CANCELED`로 갈 수 없고, 잔량 마감(`CLOSED`)으로만 종료합니다.
 
@@ -76,7 +81,7 @@ stateDiagram-v2
 | 상태 | 수량 | 단가 | 납기 | 처리 방식 |
 | --- | --- | --- | --- | --- |
 | `DRAFT` | 가능 | 가능 | 가능 | 덮어쓰기 |
-| `APPROVED` | 가능 | 가능 | 가능 | 재승인 필요 |
+| `APPROVED` | 가능 | 가능 | 가능 | 덮어쓰기 후 `PENDING_APPROVAL`로 재상신(재승인) |
 | `SENT`, `CONFIRMED` | 가능 | 제한 | 가능 | 차수(`revision_no`) 증가 후 재전송 |
 | `PARTIALLY_RECEIVED` | 감소만, 입고 누계 이상 | 불가 | 가능 | 차수 증가, 단가는 매입 단가 조정으로 |
 | `RECEIVED` 이후 | 불가 | 불가 | 불가 | 매입 보정 전표 |
@@ -122,7 +127,7 @@ CREATE TABLE purchase_order_lines (
   canceled_qty      DECIMAL(18,3) NOT NULL DEFAULT 0,
   closed_qty        DECIMAL(18,3) NOT NULL DEFAULT 0, -- 잔량 마감 수량
   unit_price        DECIMAL(18,4) NOT NULL,         -- 발주 시점 단가 스냅샷
-  tax_type          VARCHAR(10)  NOT NULL,          -- TAXABLE, EXEMPT, ZERO
+  tax_type          VARCHAR(10)  NOT NULL,          -- TAXABLE, EXEMPT, ZERO_RATE
   line_due_date     DATE         NOT NULL,
   line_status       VARCHAR(30)  NOT NULL,          -- OPEN, PARTIALLY_RECEIVED, RECEIVED, CLOSED, CANCELED
   UNIQUE (po_id, line_no),

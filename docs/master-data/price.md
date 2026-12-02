@@ -72,7 +72,7 @@ SELECT COUNT(*) FROM product_prices
  WHERE product_id = :product_id
    AND price_type = :price_type
    AND COALESCE(partner_id, 0) = COALESCE(:partner_id, 0)
-   AND COALESCE(channel_code, '') = COALESCE(:channel_code, '')
+   AND COALESCE(channel_id, 0) = COALESCE(:channel_id, 0)
    AND valid_from <= :to
    AND valid_to   >= :from;
 ```
@@ -124,12 +124,12 @@ CREATE TABLE product_prices (
   product_id    BIGINT        NOT NULL,
   price_type    VARCHAR(20)   NOT NULL,      -- SALE_BASE, SALE_CHANNEL, SALE_CONTRACT, PROMO, PURCHASE
   partner_id    BIGINT        NULL,          -- 계약가·공급사 매입가일 때 거래처
-  channel_code  VARCHAR(20)   NULL,          -- 채널가일 때 채널
+  channel_id    BIGINT        NULL,          -- 채널가일 때 채널 (화면 표시는 channels.channel_code)
   currency      CHAR(3)       NOT NULL DEFAULT 'KRW',
   unit_code     VARCHAR(10)   NOT NULL,      -- 가격 기준 단위 (EA, BOX)
   unit_price    DECIMAL(18,4) NOT NULL,      -- 단가
   vat_included  BOOLEAN       NOT NULL,      -- 판매가는 보통 TRUE, 매입가는 FALSE
-  tax_type      VARCHAR(10)   NOT NULL,      -- TAXABLE, EXEMPT, ZERO
+  tax_type      VARCHAR(10)   NOT NULL,      -- TAXABLE, EXEMPT, ZERO_RATE
   priority      INT           NOT NULL,      -- 낮을수록 우선 (계약가 10, 행사가 20 ...)
   valid_from    DATE          NOT NULL,
   valid_to      DATE          NOT NULL DEFAULT '9999-12-31',
@@ -140,7 +140,7 @@ CREATE TABLE product_prices (
   CHECK (unit_price >= 0)
 );
 CREATE INDEX ix_prices_lookup
-  ON product_prices (product_id, price_type, partner_id, channel_code, valid_from);
+  ON product_prices (product_id, price_type, partner_id, channel_id, valid_from);
 
 CREATE TABLE product_price_histories (
   history_id    BIGINT PRIMARY KEY,

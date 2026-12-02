@@ -147,7 +147,7 @@ CREATE TABLE order_lines (
 
 ```json
 {
-  "channel": "MALL_A",
+  "channelCode": "MALL_A",
   "externalOrderNo": "ORDER-10001",
   "orderedAt": "2026-11-25T10:12:00+09:00",
   "lines": [

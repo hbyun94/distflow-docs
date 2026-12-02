@@ -180,7 +180,7 @@ CREATE INDEX ix_putaway_tasks_line ON putaway_tasks (inbound_order_line_id);
 
 ## ERP 매입 연동
 
-입고확정 트랜잭션 안에서는 WMS 내부 데이터(`inbound_orders`, `stock_ledger`, `location_stocks`)와 `interface_messages` 적재까지만 처리하고, ERP 전송은 별도 워커가 합니다. 전송 메시지에는 `inbound_no`, 발주 라인, 확정 수량, 불량 수량을 담고 멱등키는 `INBOUND_CONFIRM:{inbound_no}`로 고정합니다. ERP는 이 메시지로 매입 전표(재고 증가, 매입채무)를 만들며, 단가는 WMS가 아니라 ERP 발주 단가를 사용합니다.
+입고확정 트랜잭션 안에서는 WMS 내부 데이터(`inbound_orders`, `stock_ledger`, `stock_snapshots`)와 `interface_messages` 적재까지만 처리하고, ERP 전송은 별도 워커가 합니다. 전송 메시지에는 `inbound_no`, 발주 라인, 확정 수량, 불량 수량을 담고 멱등키는 `INBOUND_CONFIRM:{inbound_no}`로 고정합니다. ERP는 이 메시지로 매입 전표(재고 증가, 매입채무)를 만들며, 단가는 WMS가 아니라 ERP 발주 단가를 사용합니다.
 
 ## 예외·장애 케이스
 

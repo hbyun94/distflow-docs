@@ -24,15 +24,15 @@ sidebar_label: 일마감
 
 ## 업무일자 정의
 
-일마감의 단위는 달력 날짜가 아니라 **업무일자(`biz_date`)** 입니다. 물류센터가 새벽까지 출고하면 새벽 2시 출고를 전일 업무일자로 귀속시키는 규칙이 필요합니다.
+일마감의 단위는 달력 날짜가 아니라 **업무일자(업무 귀속일 `posting_date`)** 입니다. 물류센터가 새벽까지 출고하면 새벽 2시 출고를 전일 업무일자로 귀속시키는 규칙이 필요합니다.
 
 ```text
 업무일 전환 시각 = 06:00 (KST)
-2026-06-17 02:30 출고확정 → biz_date = 2026-06-16
-2026-06-17 06:10 출고확정 → biz_date = 2026-06-17
+2026-06-17 02:30 출고확정 → posting_date = 2026-06-16
+2026-06-17 06:10 출고확정 → posting_date = 2026-06-17
 ```
 
-`biz_date` 는 이벤트 발생 시 계산해 저장하고, 조회 시점에 다시 계산하지 않습니다. 전환 시각 설정이 바뀌어도 과거 데이터의 귀속일이 변하면 안 되기 때문입니다.
+`posting_date` 는 이벤트 발생 시 계산해 저장하고, 조회 시점에 다시 계산하지 않습니다. 전환 시각 설정이 바뀌어도 과거 데이터의 귀속일이 변하면 안 되기 때문입니다.
 
 ## 업무 흐름
 
@@ -68,10 +68,19 @@ flowchart TD
 | 재고 수불 합계와 현재고 불일치 | BLOCK | 차이 0 |
 
 ```text
-수불 검증식 (상품·창고별)
-전일 마감재고 + 당일 입고 − 당일 출고 ± 당일 조정 = 당일 마감재고
-예) 120 + 50 − 80 + (−2) = 88 → 스냅샷 88과 일치해야 함
+수불 검증식 (상품·창고별, 당일 posting_date 수불 합계)
+전일 마감재고
+  + 입고(INBOUND_CONFIRM, INBOUND_CANCEL은 −)
+  − 출고(OUTBOUND_CONFIRM, OUTBOUND_CANCEL은 +)
+  + 반품입고(RETURN_INBOUND) − 공급사반품(RETURN_TO_VENDOR)
+  + 이동입고(TRANSFER_IN) − 이동출고(TRANSFER_OUT)
+  ± 조정·폐기(ADJUST_INCREASE, ADJUST_DECREASE, DISPOSAL)
+  ± 소분·조립(REPACK_*, ASSEMBLY_*)
+  = 당일 마감재고
+예) 120 + 50 − 80 + 5 − 3 + 10 − 6 + (−2) = 94 → 스냅샷 94와 일치해야 함
 ```
+
+같은 창고 안의 `MOVE_OUT`/`MOVE_IN`, `STATUS_MOVE_OUT`/`STATUS_MOVE_IN` 은 상품·창고 합계에서 0이 되므로 식에서 빠지지만, 로케이션·상태 단위로 검증할 때는 포함합니다. 수불 유형 목록은 [재고 수불부](../inventory/stock-ledger.md)를 따릅니다.
 
 ## 마감 잠금 설계
 
@@ -119,7 +128,7 @@ CREATE TABLE daily_closing_summaries (
 마감 검사를 화면 버튼 비활성화로만 하면 API 직접 호출, 배치, 외부 연동 수신으로 얼마든지 우회됩니다. 마감 여부는 **도메인 서비스의 쓰기 경로 공통 지점**에서 검사합니다.
 
 ```text
-assertPeriodOpen(domain, companyId, bizDate)
+assertPeriodOpen(domain, companyId, postingDate)
   1) 월마감 조회: closing_periods(MONTH, domain, period_key = YYYY-MM)
   2) 일마감 조회: closing_periods(DAY, domain, period_key = YYYY-MM-DD)
   3) 둘 중 하나라도 CLOSING 또는 CLOSED → PERIOD_CLOSED 예외
@@ -138,7 +147,7 @@ assertPeriodOpen(domain, companyId, bizDate)
 
 ## 예시
 
-6월 16일 일마감 후 6월 16일 출고확정 건의 취소 요청이 들어오면 원 출고를 수정하지 않습니다. 6월 17일 업무일자로 반대 수불(출고 취소 입고)과 매출 차감 라인을 생성하고, 원 거래 ID를 참조로 남깁니다.
+6월 16일 일마감 후 6월 16일 출고확정 건의 취소 요청이 들어오면 원 출고를 수정하지 않습니다. 6월 17일 업무일자로 반대 수불(`OUTBOUND_CANCEL`)과 매출 차감 라인을 생성하고, 원 거래 ID를 참조로 남깁니다.
 
 ## 예외·장애 케이스
 
@@ -154,7 +163,7 @@ assertPeriodOpen(domain, companyId, bizDate)
 - [ ] 모든 쓰기 경로가 `assertPeriodOpen` 을 호출한다
 - [ ] 업무일자는 이벤트 시점에 계산해 저장한다
 - [ ] 체크리스트 항목은 코드가 아닌 설정 테이블로 추가할 수 있다
-- [ ] 마감 상태 전환은 낙관적 잠금으로 경합을 막는다
+- [ ] 마감 상태 전환은 `version` 조건부 UPDATE로 하고, 수불 등 쓰기 트랜잭션은 기간 행을 공유 잠금(`FOR SHARE`)으로 읽어 전환과 직렬화한다
 - [ ] 마감 이후 이벤트는 수신 업무일자의 보정 거래로 기록된다
 
 ## 관련 문서

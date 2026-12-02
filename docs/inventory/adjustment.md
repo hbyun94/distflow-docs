@@ -81,7 +81,7 @@ stateDiagram-v2
 
 ## 회계 연동
 
-조정이 반영되면 ERP에 재고자산 조정 분개를 전송합니다. ITEM-A 이동평균단가 12,000원, 실사 차이 -3개 예시입니다.
+조정이 반영되면 ERP에 재고자산 조정 분개를 전송합니다. 상품 P-1001 이동평균단가 12,000원, 실사 차이 -3개 예시입니다.
 
 ```text
 [감소 조정: CNT_DIFF -3, 12,000원]
@@ -145,12 +145,12 @@ create table stock_adjustment_lines (
 
 ```json
 {
-  "warehouseId": "WH-01",
+  "warehouseId": 1,
   "reasonCode": "CNT_DIFF",
   "sourceType": "STOCK_TAKING",
   "sourceId": "ST-202611-003",
   "lines": [
-    { "itemId": "ITEM-A", "locationId": "A-01-03", "lotNo": "-", "stockStatus": "AVAILABLE", "adjustQty": -3 }
+    { "productId": 1001, "productCode": "P-1001", "locationId": 5103, "locationCode": "A-01-03", "lotNo": "-", "stockStatus": "AVAILABLE", "adjustQty": -3 }
   ]
 }
 ```

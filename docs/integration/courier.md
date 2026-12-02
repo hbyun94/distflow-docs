@@ -20,19 +20,21 @@ sidebar_label: 택배사 연동
 
 ```mermaid
 sequenceDiagram
-  participant WMS
+  participant TMS
   participant ADP as 택배사 어댑터
   participant CR as 택배사
-  WMS->>ADP: 송장 발급 요청(shipment_no)
+  TMS->>ADP: 송장 발급 요청(shipment_no)
   ADP->>CR: 접수 API 호출
   CR-->>ADP: 송장번호
-  ADP-->>WMS: WAYBILL_CREATED
+  ADP-->>TMS: WAYBILL_CREATED
   CR->>ADP: 추적 이벤트(웹훅 또는 폴링)
   ADP->>ADP: 원본 저장, 표준 상태 매핑
-  ADP-->>WMS: PICKED_UP, IN_TRANSIT, DELIVERED
+  ADP-->>TMS: PICKED_UP, IN_TRANSIT, DELIVERED
 ```
 
-[배송 프로세스](../delivery-return/delivery-process.md)의 상태(`WAYBILL_CREATED` → `PICKED_UP` → `IN_TRANSIT` → `DELIVERED`)가 이 이벤트로 움직입니다.
+송장 발급과 배송 추적은 TMS가 담당하고, WMS는 출고확정·박스 정보를 TMS에 넘깁니다. 배송(`shipments`) 상태는 `WAYBILL_CREATED` → `PICKED_UP`(집화) → `IN_TRANSIT` → `OUT_FOR_DELIVERY` → `DELIVERED`이고, 예외로 `DELIVERY_FAILED`, `RETURNED_TO_SENDER`(출고지 반송)가 있습니다. 상세 흐름은 [배송 프로세스](../delivery-return/delivery-process.md)를 따릅니다.
+
+여기서 `IN_TRANSIT`은 택배 간선 이동을 뜻하는 배송 상태입니다. 창고 간 이동 중인 재고를 뜻하는 재고 상태(`stock_status`)의 `IN_TRANSIT`과는 다른 축이므로 같은 값으로 묶어 조회하지 않습니다.
 
 ## 다중 택배사 어댑터 구조
 
@@ -61,6 +63,7 @@ CourierAdapter
 | `82` | 배송 출발 | `OUT_FOR_DELIVERY` | 50 |
 | `91` | 배달 완료 | `DELIVERED` | 90 |
 | `95` | 미배달(수취인 부재) | `DELIVERY_FAILED` | 60 |
+| `96` | 반송 완료(출고지 도착) | `RETURNED_TO_SENDER` | 80 |
 
 매핑에 없는 코드는 `UNMAPPED`로 이력만 저장하고 알림을 보냅니다. 버리면 실제 배송 완료를 놓칠 수 있습니다.
 
@@ -73,7 +76,7 @@ CourierAdapter
 | 누락 위험 | 낮음 | 수신 장애 시 유실 |
 | 운영 | 호출 한도(rate limit) 관리 | 서명 검증, 재전송 처리 |
 
-실무에서는 웹훅을 주 경로로 쓰고, 출고 후 N시간 동안 이벤트가 없는 송장은 폴링으로 보완합니다. 폴링 대상은 `DELIVERED`가 아니면서 발급 후 14일 이내인 송장으로 한정합니다.
+실무에서는 웹훅을 주 경로로 쓰고, 출고 후 N시간 동안 이벤트가 없는 송장은 폴링으로 보완합니다. 폴링 대상은 끝 상태(`DELIVERED`, `RETURNED_TO_SENDER`)가 아니면서 발급 후 14일 이내인 송장으로 한정합니다.
 
 ## 이벤트 순서 역전 처리
 
@@ -101,7 +104,7 @@ CREATE TABLE waybills (
   waybill_no       VARCHAR(40)  NOT NULL,
   shipment_id      BIGINT       NOT NULL,      -- 박스/배송 단위
   waybill_type     VARCHAR(20)  NOT NULL,      -- OUTBOUND, RETURN_PICKUP
-  delivery_status  VARCHAR(30)  NOT NULL,      -- 표준 상태
+  delivery_status  VARCHAR(30)  NOT NULL,      -- 표준 상태(WAYBILL_CREATED ... DELIVERED, DELIVERY_FAILED, RETURNED_TO_SENDER)
   status_seq       INT          NOT NULL DEFAULT 0,
   last_raw_code    VARCHAR(20)  NULL,
   last_event_at    TIMESTAMP    NULL,

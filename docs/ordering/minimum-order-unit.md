@@ -145,7 +145,7 @@ CREATE TABLE supplier_order_terms (
 );
 ```
 
-발주 후보(`purchase_suggestions`)에는 조정 전 필요 수량, 조정 후 수량, 적용 `term_id`, 조정 사유(`MULTIPLE_UP`, `ROUND_DOWN`, `MOQ_UP`, `MIN_AMOUNT_FILL`)를 함께 저장합니다.
+발주 후보(`purchase_suggestions`)에는 조정 전 필요 수량(`suggested_qty`), 시스템 조정 후 수량(`system_adjusted_qty`), 적용 `term_id`, 시스템 조정 사유(`system_adjust_reason`: `MULTIPLE_UP`, `ROUND_DOWN`, `MOQ_UP`, `MIN_AMOUNT_FILL`)를 함께 저장합니다. 담당자가 수량을 바꾸면 `manual_qty`, `manual_reason`에 따로 남겨 규칙에 의한 조정과 섞이지 않게 합니다.
 
 ## 예외·장애 케이스
 

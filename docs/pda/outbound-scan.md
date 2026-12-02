@@ -45,8 +45,8 @@ flowchart TD
   M -->|"아니오"| N["피킹 완료 요청 - 온라인 필수"]
 ```
 
-1. **라인 순서**: 서버가 동선 순서(존 → 통로 → 열 → 단)로 정렬한 라인을 내려줍니다. PDA는 이 순서를 바꾸지 않되, 작업자가 "건너뛰기"를 누르면 해당 라인을 맨 뒤로 보냅니다.
-2. **로케이션 확인 스캔**: 로케이션 라벨(`LCB-02-1-01`)을 스캔해야 상품 스캔이 열립니다. 랙 높이 때문에 라벨을 찍기 어려운 상단 로케이션은 기둥에 모아 붙인 라벨이나 체크 숫자(로케이션마다 정해진 2자리 숫자를 읽어 입력) 방식을 씁니다.
+1. **라인 순서**: 서버가 동선 순서(`route_seq`, 할당 시 `locations.pick_sequence`에서 복사)로 정렬한 라인을 내려줍니다. 로케이션 코드는 [로케이션](../wms/location.md)의 존-랙-단-칸 체계지만, 동선은 코드 문자열 정렬이 아니라 이 순서값을 따릅니다. PDA는 이 순서를 바꾸지 않되, 작업자가 "건너뛰기"를 누르면 해당 라인을 맨 뒤로 보냅니다.
+2. **로케이션 확인 스캔**: 로케이션 라벨(`LCB-02-1-01`, `LC` 접두어 + 로케이션 코드 `B-02-1-01`)을 스캔해야 상품 스캔이 열립니다. 랙 높이 때문에 라벨을 찍기 어려운 상단 로케이션은 기둥에 모아 붙인 라벨이나 체크 숫자(로케이션마다 정해진 2자리 숫자를 읽어 입력) 방식을 씁니다.
 3. **상품 스캔**: 지시 상품과 비교합니다. 박스 GTIN이면 입수만큼 누적하되, 남은 수량보다 입수가 크면 박스 스캔을 막고 낱개 스캔을 요구합니다.
 4. **피킹 완료**: 로컬 스캔은 오프라인에서도 쌓이지만 피킹 완료는 서버 검증이 필요하므로 온라인에서만 허용합니다([오프라인 우선](./offline-first.md)).
 
@@ -94,29 +94,18 @@ flowchart TD
 
 ## DB 설계
 
-피킹 진행 수량은 `picking_task_lines`에, 개별 스캔 근거는 `scan_logs`에 둡니다.
+피킹 진행 수량은 `picking_task_lines`에, 개별 스캔 근거는 `scan_logs`에 둡니다. `picking_tasks`·`picking_task_lines` DDL의 정식 정의는 [피킹·검수·패킹](../wms/picking-packing-inspection.md#db-설계)에 있으며, PDA가 직접 읽고 쓰는 컬럼은 아래와 같습니다.
 
-```sql
-CREATE TABLE picking_task_lines (
-  id                BIGINT PRIMARY KEY,
-  picking_task_id   BIGINT        NOT NULL,
-  outbound_order_line_id BIGINT   NOT NULL,
-  seq               INT           NOT NULL,       -- 동선 순서
-  location_id       BIGINT        NOT NULL,       -- 지시 로케이션
-  product_id        BIGINT        NOT NULL,
-  lot_no            VARCHAR(40)   NOT NULL DEFAULT '-', -- '-'면 로트 무관
-  instructed_qty    DECIMAL(18,3) NOT NULL,
-  picked_qty        DECIMAL(18,3) NOT NULL DEFAULT 0,
-  short_qty         DECIMAL(18,3) NOT NULL DEFAULT 0,
-  line_status       VARCHAR(20)   NOT NULL,       -- READY, PICKING, PICKED, SHORT, CANCELED
-  location_confirmed_at TIMESTAMP NULL,           -- 로케이션 확인 스캔 시각
-  version           INT           NOT NULL DEFAULT 0,
-  CHECK (picked_qty + short_qty <= instructed_qty)
-);
-CREATE INDEX ix_picking_task_lines_task ON picking_task_lines (picking_task_id, seq);
-```
+| 컬럼 | PDA에서의 쓰임 |
+| --- | --- |
+| `route_seq` | 라인 표시 순서. PDA는 순서를 바꾸지 않고 "건너뛰기"만 로컬에서 처리 |
+| `location_id`, `lot_no` | 로케이션 확인 스캔과 로트 지정 출고 검증 대상 (`lot_no = '-'`면 로트 무관) |
+| `plan_qty`, `picked_qty`, `short_qty` | 남은 수량 표시, 초과 스캔 차단, 결품 보고 |
+| `line_status` | `READY`, `PICKING`, `PICKED`, `SHORT`, `CANCELED`. `CANCELED`를 받으면 라인 잠금 |
+| `location_confirmed_at` | 로케이션 확인 스캔 시각. 비어 있으면 상품 스캔 거부(`PICK_LOCATION_NOT_CONFIRMED`) |
+| `version` | 동시 반영 충돌 감지. 충돌 시 서버 값으로 화면 갱신 |
 
-`CHECK` 제약은 PDA 검증을 우회한 초과 반영을 DB에서 막는 마지막 방어선입니다. 스캔 반영 시 `UPDATE ... SET picked_qty = picked_qty + ? WHERE id = ? AND picked_qty + ? + short_qty <= instructed_qty`처럼 조건부 갱신으로 처리하면 동시 요청에서도 초과되지 않습니다.
+DB의 `CHECK (picked_qty + short_qty <= plan_qty)` 제약이 PDA 검증을 우회한 초과 반영을 막는 마지막 방어선입니다. 서버는 스캔 반영을 `picked_qty + ? + short_qty <= plan_qty` 조건부 UPDATE로 처리하므로, 같은 라인에 두 단말이 동시에 스캔해도 초과되지 않습니다.
 
 ## API 설계
 

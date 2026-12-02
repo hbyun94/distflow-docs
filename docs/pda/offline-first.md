@@ -21,8 +21,8 @@ sidebar_label: 오프라인 우선
 3. PDA는 스캔 이벤트를 로컬 큐에 저장합니다.
 4. 화면은 로컬 큐 기준으로 진행률을 즉시 보여줍니다.
 5. 네트워크가 가능하면 큐를 서버에 전송합니다.
-6. 서버는 멱등 키로 중복 여부를 확인하고 업무 검증을 수행합니다.
-7. 성공한 이벤트는 `SYNCED`, 실패한 이벤트는 `FAILED` 또는 `CONFLICT`로 표시합니다.
+6. 서버는 `scan_id`로 중복 여부를 확인하고 업무 검증을 수행합니다.
+7. 서버가 `APPLIED` 또는 `DUPLICATE`로 응답한 이벤트는 `SYNCED`, 검증 오류는 `FAILED`, 업무 충돌은 `CONFLICT`로 표시합니다.
 8. 충돌이 있으면 작업자가 해결할 수 있는 업무 메시지를 보여줍니다.
 
 이 흐름에서 중요한 점은 "작업자 경험은 끊기지 않게", "서버 확정은 엄격하게" 가져가는 것입니다.
@@ -35,9 +35,9 @@ PDA 화면은 네트워크 상태와 동기화 상태를 작업자가 이해할 
 | --- | --- |
 | 작업 목록 캐시 | 온라인일 때 내 작업을 내려받아 오프라인에서도 표시 |
 | 스캔 즉시 반영 | 로컬 큐 저장 후 화면 진행률 증가 |
-| 동기화 배지 | `대기`, `전송중`, `완료`, `실패` 표시 |
-| 충돌 해결 화면 | 서버와 수량이 달라진 이벤트를 확인하고 재처리 |
-| 수동 재전송 | 실패 이벤트를 작업자가 다시 전송 |
+| 동기화 배지 | `대기`(PENDING), `전송중`(SYNCING), `완료`(SYNCED), `실패`(FAILED), `충돌`(CONFLICT) 표시 |
+| 충돌 해결 화면 | 서버와 수량이 달라진 이벤트를 확인하고 반납·재스캔·관리자 호출 중 선택 |
+| 수동 재처리 | 실패 이벤트를 작업자가 수정해 새 `scan_id`로 다시 보냄 (원 이벤트는 `RESOLVED`로 종결) |
 | 작업 잠금 안내 | 서버 검증이 필요한 확정 버튼은 오프라인에서 제한 |
 
 예를 들어 피킹 화면에는 "지시 10개 / 로컬 스캔 8개 / 서버 반영 6개"처럼 표시할 수 있습니다. 이 차이를 숨기면 작업자는 완료됐다고 생각하지만 서버에는 일부만 반영된 상태가 됩니다.
@@ -52,7 +52,7 @@ PDA 화면은 네트워크 상태와 동기화 상태를 작업자가 이해할 
 | `GET /api/pda/tasks` | 작업 목록 조회 |
 | `POST /api/pda/scan-events/bulk` | 여러 스캔 이벤트 일괄 전송 |
 | `GET /api/pda/sync-status?taskId=...` | 서버 반영 상태 조회 |
-| `POST /api/pda/events/{eventId}/retry` | 실패 이벤트 재처리 |
+| `POST /api/pda/scan-events/{scanId}/resolve` | 실패·충돌 이벤트 종결 기록 (재처리 이벤트는 새 `scanId`로 bulk 전송) |
 | `POST /api/outbound-tasks/{id}/complete-picking` | 서버 검증 후 피킹 완료 |
 
 스캔 이벤트 전송 예시는 다음과 같습니다.
@@ -63,18 +63,20 @@ PDA 화면은 네트워크 상태와 동기화 상태를 작업자가 이해할 
   "workerId": "worker-17",
   "events": [
     {
-      "scanEventId": "PDA-17-20260616-000001",
-      "taskId": "PICK-10001",
-      "scanType": "ITEM",
+      "scanId": "PDA-17-20260616-000001",
+      "partitionKey": "PICKING:10001",
+      "partitionSeq": 1,
+      "taskId": 10001,
+      "eventType": "SCAN",
       "barcode": "8800000000012",
-      "quantity": 1,
+      "qty": 1,
       "scannedAt": "2026-06-16T09:10:00+09:00"
     }
   ]
 }
 ```
 
-서버는 `scanEventId`를 유니크 키로 저장합니다. 같은 이벤트가 다시 오면 재반영하지 않고 기존 처리 결과를 반환해야 합니다.
+서버는 `scan_id`를 `scan_logs`의 유니크 키로 저장합니다. 같은 이벤트가 다시 오면 재반영하지 않고 저장된 처리 결과를 `DUPLICATE`로 반환하며, PDA는 이를 성공과 같게 보고 `SYNCED`로 닫습니다. `scan_id`는 이벤트 생성 시 한 번 발급하고 재전송에도 바꾸지 않습니다. 서버가 거부한 이벤트를 고쳐 다시 보내는 재처리는 새 `scan_id`를 발급합니다. 큐 구조와 순서 보장은 [동기화 큐](./sync-queue.md)가 기준입니다.
 
 ## 데이터베이스 테이블 관점 설명
 
@@ -89,27 +91,31 @@ PDA 로컬 저장소 예시:
 | `scan_queue` | 전송 대기 중인 스캔 이벤트 |
 | `sync_log` | 동기화 시도와 오류 기록 |
 
+`scan_queue` 컬럼 정의는 [동기화 큐](./sync-queue.md#로컬-큐-테이블)를 따릅니다.
+
 서버 테이블 예시:
 
 | 테이블 | 주요 컬럼 |
 | --- | --- |
 | `pda_device` | `device_id`, `warehouse_id`, `last_seen_at` |
-| `pda_scan_event` | `scan_event_id`, `task_id`, `barcode`, `qty`, `status` |
+| `scan_logs` | `scan_id`(유니크), `device_id`, `worker_id`, `task_id`, `raw_barcode`, `qty`, `result_code`, `scanned_at`, `received_at` ([PDA 개요](./overview.md) 정의) |
 | `pda_sync_batch` | `batch_id`, `device_id`, `status`, `received_at` |
-| `outbound_task_progress` | `task_id`, `picked_qty`, `synced_qty`, `version` |
+| `picking_task_lines` | `picked_qty`, `short_qty`, `line_status`, `version` ([피킹·검수·패킹](../wms/picking-packing-inspection.md#db-설계) 정의) |
 
 ## 상태값 예시
 
-스캔 이벤트 상태는 다음처럼 나눌 수 있습니다.
+로컬 큐 상태값은 [동기화 큐](./sync-queue.md#큐-상태-설계)와 같습니다.
 
 | 상태 | 의미 |
 | --- | --- |
-| `PENDING` | 로컬에 저장됐지만 아직 서버 전송 전 |
-| `SYNCING` | 서버 전송 중 |
-| `SYNCED` | 서버 반영 완료 |
-| `FAILED` | 네트워크 또는 서버 오류 |
-| `CONFLICT` | 서버 업무 상태와 충돌 |
-| `IGNORED_DUPLICATE` | 이미 처리된 이벤트 |
+| `PENDING` | 로컬에 저장됐지만 아직 전송 전, 또는 타임아웃·5xx 후 재시도 대기 |
+| `SYNCING` | 서버 전송 중 (앱 재시작 시 `PENDING`으로 되돌림) |
+| `SYNCED` | 서버 반영 완료. 서버 응답 `APPLIED`와 `DUPLICATE`(이미 반영됨) 모두 여기에 해당 |
+| `FAILED` | 4xx 검증 오류 또는 최대 재시도 초과. 자동 재전송하지 않음 |
+| `CONFLICT` | 서버 업무 상태와 충돌 (작업 취소, 수량 초과 등) |
+| `RESOLVED` | 실패·충돌을 사람이 판단해 종결 |
+
+중복은 별도 상태가 아니라 서버 응답(`server_result = 'DUPLICATE'`)으로 구분합니다. 네트워크 오류는 `FAILED`가 아니라 `PENDING` 재시도 대상입니다.
 
 작업 완료 상태와 스캔 동기화 상태를 섞지 않는 것도 중요합니다. 작업은 `PICKING`인데 일부 스캔은 `FAILED`일 수 있습니다.
 
@@ -119,7 +125,7 @@ PDA 로컬 저장소 예시:
 | --- | --- |
 | 네트워크 끊김 | 로컬 큐에 저장하고 화면에 전송 대기 표시 |
 | 앱 강제 종료 | 재실행 시 큐 복구 |
-| 같은 이벤트 재전송 | 멱등 키로 기존 결과 반환 |
+| 같은 이벤트 재전송 | 같은 `scan_id`로 보내고 서버는 기존 결과를 `DUPLICATE`로 반환 |
 | 서버에서 작업 취소됨 | 큐 이벤트를 `CONFLICT`로 표시 |
 | 기준정보 변경 | 캐시 버전 확인 후 작업 중단 또는 갱신 |
 | 수량 초과 스캔 | 로컬에서 1차 차단, 서버에서 최종 검증 |
@@ -127,11 +133,11 @@ PDA 로컬 저장소 예시:
 
 ## 실무에서 자주 생기는 문제
 
-- 오프라인 큐 없이 API 실패 시 작업자에게 다시 스캔하라고 해서 중복 반영이 생긴다.
-- 로컬 진행률과 서버 반영 진행률을 구분하지 않아 완료 착시가 생긴다.
-- 스캔 이벤트 id가 없어 재시도와 중복 스캔을 구분하지 못한다.
-- 오프라인에서 출고확정까지 허용해 재고 부족이나 마감 상태를 뚫는다.
-- 기준정보 캐시가 오래되어 변경된 바코드를 인식하지 못한다.
+- 오프라인 큐 없이 API 실패 시 작업자에게 다시 스캔하라고 해서 중복 반영이 생깁니다.
+- 로컬 진행률과 서버 반영 진행률을 구분하지 않아 완료 착시가 생깁니다.
+- 스캔 이벤트 ID(`scan_id`)가 없어 재전송과 중복 스캔을 구분하지 못합니다.
+- 오프라인에서 출고확정까지 허용해 재고 부족이나 마감 상태를 뚫습니다.
+- 기준정보 캐시가 오래되어 변경된 바코드를 인식하지 못합니다.
 
 ## 설계 시 주의사항
 
@@ -139,11 +145,13 @@ PDA 로컬 저장소 예시:
 
 ## 간단한 예시 테이블
 
-| scan_event_id | task_id | barcode | qty | local_status | server_status |
+| scan_id | task_id | barcode | qty | status | server_result |
 | --- | --- | --- | ---: | --- | --- |
-| PDA-17-001 | PICK-10001 | 8800000000012 | 1 | `SYNCED` | `APPLIED` |
-| PDA-17-002 | PICK-10001 | 8800000000012 | 1 | `PENDING` | 없음 |
-| PDA-17-003 | PICK-10001 | 8800000000099 | 1 | `CONFLICT` | `INVALID_ITEM` |
+| PDA-17-20260616-000001 | 10001 | 8800000000012 | 1 | `SYNCED` | `APPLIED` |
+| PDA-17-20260616-000002 | 10001 | 8800000000012 | 1 | `SYNCED` | `DUPLICATE` (재전송) |
+| PDA-17-20260616-000003 | 10001 | 8800000000012 | 1 | `PENDING` | 없음 |
+| PDA-17-20260616-000004 | 10001 | 8800000000099 | 1 | `FAILED` | `REJECTED_WRONG_ITEM` |
+| PDA-17-20260616-000005 | 10001 | 8800000000012 | 1 | `CONFLICT` | `PICK_TASK_CANCELED` |
 
 ## 관련 문서 링크
 

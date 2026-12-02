@@ -93,33 +93,34 @@ flowchart TD
 
 ## DB 설계
 
+매입 정산도 [정산 개요](./settlement.md)의 `settlements` + `settlement_lines` 를 `settlement_type = 'PURCHASE'` 로 사용합니다. 헤더의 `partner_id` 가 공급사이고, 라인에서 주로 쓰는 컬럼은 다음과 같습니다.
+
+| 컬럼 | 매입 정산에서의 의미 |
+| --- | --- |
+| `line_type` | `INBOUND`(입고), `RETURN`(공급사 반품, 음수), `PRICE_ADJ`(단가 소급), `REBATE`(장려금) |
+| `source_type`, `source_id` | `INBOUND_LINE`·`RETURN_OUT_LINE`(라인 ID), 단가 보정·장려금은 `MANUAL` |
+| `po_line_id`, `product_id` | 발주 라인, 상품 |
+| `qty`, `unit_price` | 입고·반품 수량(반품은 음수), 적용 단가 스냅샷 |
+| `amount` | 공급가액, 부호 포함(`vat_included = FALSE`) |
+| `basis_date`, `origin_period` | 입고확정일·반품 출고일, 마감 후 반영 시 원 귀속월 |
+
 ```sql
-CREATE TABLE purchase_settlement_lines (
-  id BIGINT PRIMARY KEY,
-  settlement_id BIGINT NULL,
-  supplier_id BIGINT NOT NULL,              -- 공급사(partners.id)
-  po_id BIGINT NULL,            -- 발주
-  line_type VARCHAR(20) NOT NULL,           -- INBOUND / RETURN / PRICE_ADJ / REBATE
-  source_type VARCHAR(30) NOT NULL,         -- INBOUND_LINE / RETURN_OUT_LINE / MANUAL
-  source_id BIGINT NOT NULL,
-  product_id BIGINT NULL,
-  qty DECIMAL(18, 3) NOT NULL,
-  unit_price DECIMAL(18, 2) NOT NULL,       -- 적용 단가 스냅샷
-  supply_amount DECIMAL(18, 0) NOT NULL,    -- 공급가액(부호 포함)
-  biz_date DATE NOT NULL,                   -- 입고확정일 / 반품출고일
-  origin_period CHAR(7) NULL,
-  UNIQUE (line_type, source_type, source_id),
-  INDEX idx_psl_supplier (supplier_id, biz_date)
-);
+-- 공급사 7월 매입 정산 대상 합계(헤더 배정 전 라인 포함)
+SELECT sl.line_type, SUM(sl.qty) AS qty, SUM(sl.amount) AS supply_amount
+FROM settlement_lines sl
+WHERE sl.settlement_type = 'PURCHASE'
+  AND sl.partner_id = :supplier_id
+  AND sl.basis_date BETWEEN DATE '2026-07-01' AND DATE '2026-07-31'
+GROUP BY sl.line_type;
 
 CREATE TABLE payables (
   id BIGINT PRIMARY KEY,
-  settlement_id BIGINT NOT NULL,
+  settlement_id BIGINT NOT NULL,            -- settlements.id (PURCHASE)
   supplier_id BIGINT NOT NULL,
   amount DECIMAL(18, 0) NOT NULL,           -- 지급할 금액(부가세 포함)
   paid_amount DECIMAL(18, 0) NOT NULL DEFAULT 0,
   due_date DATE NOT NULL,                   -- 지급 예정일
-  status VARCHAR(20) NOT NULL,              -- OPEN / PARTIAL / PAID / HOLD
+  status VARCHAR(20) NOT NULL,              -- SCHEDULED / HELD / PARTIALLY_PAID / PAID / CANCELED
   UNIQUE (settlement_id)
 );
 ```

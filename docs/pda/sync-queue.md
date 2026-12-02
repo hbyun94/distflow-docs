@@ -117,7 +117,7 @@ scan_queue (local_seq 순)
     { "scanId": "PDA-17-20261126-000123", "result": "DUPLICATE", "serverSeq": 88117 },
     { "scanId": "PDA-17-20261126-000124", "result": "CONFLICT", "errorCode": "PICK_TASK_CANCELED" }
   ],
-  "taskProgress": { "taskId": 10001, "pickedQty": 6, "instructedQty": 10 }
+  "taskProgress": { "taskId": 10001, "pickedQty": 6, "planQty": 10 }
 }
 ```
 

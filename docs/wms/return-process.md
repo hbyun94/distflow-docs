@@ -11,10 +11,10 @@ sidebar_label: 반품 프로세스
 | 구분 | 고객 반품 (Return Inbound) | 공급사 반품 (Return to Vendor) |
 | --- | --- | --- |
 | 방향 | 고객 → 창고 (재고 증가 후보) | 창고 → 공급사 (재고 감소) |
-| 시작 | OMS/ERP 반품 접수 | 불량 입고, 유통기한 임박, 계약 반품 |
+| 시작 | OMS 반품 접수 | 불량 입고, 유통기한 임박, 계약 반품 |
 | WMS 작업 | 반품 입고, 검수, 등급 판정, 적치 | 반송 피킹, 패킹, 출고확정 |
 | 원장 | `RETURN_INBOUND` (+) | `RETURN_TO_VENDOR` (-) |
-| ERP 영향 | 매출 차감, 환불 근거 | 매입 차감(매입 반품) |
+| ERP 영향 | 매출 차감 (접수·판정·환불은 OMS) | 매입 차감(매입 반품) |
 
 ## 왜 필요한가
 
@@ -40,7 +40,7 @@ flowchart TD
   H --> L
   I --> L
   J --> L
-  L --> M["ERP·OMS 검수 결과 전송"]
+  L --> M["OMS 검수 결과·ERP 재고 실적 전송"]
 ```
 
 1. **반품 입고 예정**: OMS 반품 접수(`return_requests`)를 받아 `inbound_orders.inbound_type = 'RETURN'`으로 예정을 만듭니다. 입고 구조를 재사용하면 검수·적치·확정 로직을 공유할 수 있습니다. 공통 흐름은 [입고 프로세스](./inbound.md)를 참고합니다.
@@ -72,8 +72,9 @@ stock_ledger
   RETURN_INBOUND  +1  HOLD        (RT-REPACK)
   RETURN_INBOUND  +1  DAMAGED   (DF-01-1-01)
 
-환불 판단 (OMS/ERP)
-  A·B 3EA 전액 환불, C 1EA 초기 불량 → 전액 환불 + 공급사 청구
+OMS 판정·환불, ERP 매출 차감
+  A·B 3EA 전액 환불, C 1EA 초기 불량 → 전액 환불 + 공급사 청구 (OMS 판정)
+  ERP는 OMS 반품 매출 라인(음수)을 받아 매출 차감
   창고 총재고 증가 4EA, 가용재고 증가 2EA
 ```
 
@@ -93,7 +94,7 @@ stateDiagram-v2
   EXPECTED --> CANCELED: 반품 철회
 ```
 
-WMS 반품 상태는 OMS 반품 상태(`REQUESTED`, `PICKUP_REQUESTED`, `INSPECTED`, `REFUNDED`)와 별개입니다. WMS는 `INSPECTED`와 `CONFIRMED` 시점에 검수 결과를 OMS로 보내고, 환불 여부는 OMS가 결정합니다.
+WMS 반품 입고 상태(`EXPECTED`, `ARRIVED`, `UNIDENTIFIED`, `INSPECTING`, `INSPECTED`, `CONFIRMED`, `CANCELED`)는 OMS 반품 상태(`REQUESTED`, `PICKUP_REQUESTED`, `PICKED_UP`, `ARRIVED`, `INSPECTED`, `APPROVED`, `REJECTED`, `REFUNDED`, `EXCHANGE_REQUESTED`, `CLOSED`, `WITHDRAWN`)와 별개입니다. OMS 상태 정의는 [반품 프로세스(배송/반품)](../delivery-return/return-process.md#반품-상태값)를 따릅니다. WMS는 도착·`INSPECTED`·`CONFIRMED` 시점에 이벤트를 OMS로 보내 OMS의 `ARRIVED`, `INSPECTED`를 갱신하고, 반품 판정(귀책·환불 범위)과 환불은 OMS가, 매출 차감은 ERP가 처리합니다.
 
 ## DB 설계
 
@@ -103,7 +104,7 @@ CREATE TABLE return_inspections (
   return_request_line_id BIGINT NOT NULL,  -- OMS 반품 라인
   inbound_order_line_id  BIGINT NOT NULL,  -- WMS 반품 입고 라인
   product_id         BIGINT NOT NULL,
-  lot_no             VARCHAR(40) NOT NULL DEFAULT '-',
+  lot_no             VARCHAR(50) NOT NULL DEFAULT '-',
   inspected_qty      DECIMAL(18,3) NOT NULL,
   grade              CHAR(1)     NOT NULL,     -- A, B, C, D
   disposition        VARCHAR(20) NOT NULL,     -- RESTOCK, REPACK, RTV, DISPOSE
@@ -127,7 +128,7 @@ CREATE TABLE disposal_orders (               -- 폐기 문서
 );
 ```
 
-한 반품 라인이 여러 등급으로 나뉠 수 있으므로 `return_inspections`는 반품 라인과 1:N입니다. 원장에는 `source_type = 'RETURN_INSPECTION'`으로 연결해 등급별 재고 증가를 추적합니다.
+한 반품 라인이 여러 등급으로 나뉠 수 있으므로 `return_inspections`는 반품 라인과 1:N입니다. 원장에는 `source_type = 'RETURN'`, `source_id` = `return_inspections.id`로 연결해 등급별 재고 증가를 추적합니다.
 
 ## API 설계
 
@@ -169,7 +170,7 @@ CREATE TABLE disposal_orders (               -- 폐기 문서
 - [ ] 등급별로 재고상태와 로케이션이 자동 결정된다.
 - [ ] 원출고 수량 대비 누적 반품 수량을 검증한다.
 - [ ] 폐기는 승인과 증빙을 거쳐 `DISPOSAL` 원장으로 남는다.
-- [ ] 검수 결과를 OMS 환불과 ERP 매입 반품에 각각 전달한다.
+- [ ] 검수 결과는 OMS 판정·환불에, 재고 실적은 ERP(고객 반품은 매출 차감, 공급사 반송은 매입 반품)에 각각 전달한다.
 
 ## 관련 문서 링크
 

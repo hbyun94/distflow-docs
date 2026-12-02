@@ -84,7 +84,7 @@ GTIN이 없는 상품(소분, 자체 제작, 수입품 일부)이나 라벨이 �
 flowchart TD
   A["바코드 스캔"] --> B{"스캔 단계 확인"}
   B -->|"로케이션 단계"| C["locations 조회"]
-  B -->|"상품 단계"| D["product_barcode 조회"]
+  B -->|"상품 단계"| D["product_barcodes 조회"]
   B -->|"송장 단계"| E["송장 번호 조회"]
   D --> F["상품·단위·환산 수량 확인"]
   F --> G{"현재 작업에 허용?"}
@@ -107,9 +107,9 @@ flowchart TD
 ## DB 설계
 
 ```sql
-CREATE TABLE product_barcode (
-  barcode_id     BIGINT PRIMARY KEY,
-  product_id     BIGINT        NOT NULL,     -- product_master.product_id
+CREATE TABLE product_barcodes (
+  id             BIGINT PRIMARY KEY,
+  product_id     BIGINT        NOT NULL,     -- products.id
   scan_code      VARCHAR(50)   NOT NULL,     -- 실제 스캔 문자열
   barcode_type   VARCHAR(20)   NOT NULL,     -- EA, INNER, BOX, PALLET, INTERNAL, PARTNER
   symbology      VARCHAR(20)   NULL,         -- EAN13, ITF14, CODE128
@@ -123,9 +123,9 @@ CREATE TABLE product_barcode (
   CHECK (conversion_qty > 0)
 );
 -- 활성 바코드는 하나의 상품만 가리킨다 (PostgreSQL 부분 유니크 인덱스)
-CREATE UNIQUE INDEX ux_barcode_active ON product_barcode (scan_code)
+CREATE UNIQUE INDEX ux_barcode_active ON product_barcodes (scan_code)
   WHERE barcode_status = 'ACTIVE';
-CREATE INDEX ix_barcode_product ON product_barcode (product_id, barcode_type);
+CREATE INDEX ix_barcode_product ON product_barcodes (product_id, barcode_type);
 ```
 
 `conversion_qty`는 [단위](./unit.md)의 환산 계수와 일치해야 합니다. 입수량을 바꿀 때 박스 바코드의 환산 수량도 같은 변경 요청 안에서 함께 바뀌도록 검증합니다.

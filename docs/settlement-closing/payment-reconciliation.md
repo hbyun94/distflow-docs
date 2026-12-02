@@ -86,7 +86,7 @@ PG 수수료율 2.5%, 정산 주기 T+2 영업일, 취소 시 수수료도 비�
 ```text
 외부몰 정산 행: 외부주문번호 E-1001, 상품주문번호 E-1001-02
   → external_order_mappings 조회 → 내부 order_id 5501, order_line_id 9902
-  → 해당 라인의 SALE/RETURN/SHIPPING 정산 라인과 비교
+  → 해당 라인의 SALE/RETURN/SHIPPING 정산 라인(settlement_lines, settlement_type = 'SALES')과 비교
 ```
 
 | 차이 유형 | 예시 | 처리 |
@@ -131,9 +131,10 @@ CREATE TABLE recon_results (
   result VARCHAR(20) NOT NULL,              -- MATCHED / DIFF / INTERNAL_ONLY / EXTERNAL_ONLY / CARRIED
   diff_reason_code VARCHAR(30) NULL,
   resolved_by BIGINT NULL,
-  resolved_at TIMESTAMP NULL,
-  INDEX idx_recon_open (recon_type, result, recon_date)
+  resolved_at TIMESTAMP NULL
 );
+
+CREATE INDEX idx_recon_open ON recon_results (recon_type, result, recon_date);
 ```
 
 같은 정산 파일을 두 번 올려도 `UNIQUE (pg_code, tid, cancel_seq)` 로 중복 적재를 막습니다. 파일 단위 멱등성은 파일 해시를 `file_imports` 에 저장해 처리합니다.

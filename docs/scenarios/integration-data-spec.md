@@ -10,7 +10,7 @@ sidebar_label: 연동 데이터 명세
 
 ## 메시지 명세
 
-방식의 IF는 [인터페이스 테이블](../integration/interface-table.md)(`interface_messages` 아웃박스)입니다.
+방식의 IF는 [인터페이스 테이블](../integration/interface-table.md)(`interface_messages` 아웃박스)입니다. '실패 시' 열의 상태값은 `interface_messages` 상태(`READY`, `PROCESSING`, `SUCCESS`, `FAILED`, `RETRY_WAITING`, `SKIPPED_DUPLICATE`, `IGNORED`)를 따릅니다. 같은 멱등키 재수신은 `SKIPPED_DUPLICATE`, 재처리하지 않고 운영자가 사유를 남겨 종결한 실패 건은 `IGNORED`입니다.
 
 | 메시지 | 송신 → 수신 | 트리거 | 방식 | 주기 | 주요 필드 | 멱등키 | 실패 시 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -44,7 +44,7 @@ sidebar_label: 연동 데이터 명세
 | `PURCHASE_CONFIRM` | OMS → ERP | 구매확정·자동확정 수집 | IF | 일 배치 | order_line_id, 확정일 | `PURCHASE_CONFIRM:{order_line_id}` | 정산 대사용, 매출 인식과 무관 |
 | `POS_SALE` | POS → ERP | 판매·취소·반품 | 전문 | 즉시 | 매장, POS, 영업일, 영수증 | `POS_SALE:{store}:{pos}:{date}:{receipt}` | 로컬 큐 후 재전송 |
 | `POS_DAILY_CLOSE` | POS → ERP | 매장 일마감 | 전문 | 일 1회 | 건수, 결제수단별 합계 | `POS_CLOSE:{store}:{date}` | 불일치 시 마감 보류 |
-| `PG_SETTLEMENT` | PG → ERP | 정산 파일 생성 | 파일 | D+1 | tid, 수수료, 지급일 | 파일명 + 해시 | 재수신 무시, [결제 대사](../settlement-closing/payment-reconciliation.md) |
+| `PG_SETTLEMENT` | PG → ERP | 정산 파일 생성 | 파일 | D+1 | tid, 수수료, 지급일 | 파일명 + 해시 | 재수신은 `SKIPPED_DUPLICATE`, [결제 대사](../settlement-closing/payment-reconciliation.md) |
 | `MALL_SETTLEMENT` | 외부몰 → ERP | 정산 회차 확정 | API·파일 | 회차별 | 상품주문번호, 수수료 | `{channel_id}:{settle_no}` | 미매칭 라인 보류 |
 
 ## 주문 1건의 메시지 타임라인
@@ -83,7 +83,7 @@ sequenceDiagram
 | T+100분 | `SHIPMENT_INFO`, `WAYBILL_ISSUE` | TMS가 송장 발급, 배송 `WAYBILL_CREATED` |
 | T+105분 | `OUTBOUND_CONFIRM` ×2 | 주문 `OUTBOUND_COMPLETED`, ERP 매출 인식 대상 |
 | T+5시간 | `TRACKING_EVENT`(집화) | 주문 `SHIPPING` |
-| T+1일 새벽 | `SALES_CONFIRM` | 전일 출고확정분 일 배치, 매출 확정 |
+| T+1일 새벽 | `SALES_CONFIRM` | 전일 출고확정분(`sales_confirmation_lines`) 일 배치 전송, ERP `confirmation_candidates` 적재 |
 | T+1일 | `TRACKING_EVENT`(배송완료), `PG_SETTLEMENT` | 주문 `DELIVERED`, 승인 건 대사 |
 | T+8일 | `PURCHASE_CONFIRM` | 구매확정, 정산 대사·정산 확정용 |
 

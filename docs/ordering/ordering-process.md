@@ -41,7 +41,7 @@ flowchart TD
 ```
 
 1. **후보 생성**: 야간 배치가 상품·창고별 재고 포지션을 계산하고 재주문점 이하이거나 정기 발주일인 상품을 후보로 만듭니다. 계산 방식은 [재발주 수량](./reorder-quantity.md)을 참고합니다.
-2. **검토/조정**: 담당자는 행사 계획, 신상품, 단종 예정 등을 반영해 수량을 수정합니다. 시스템 권장 수량과 수정 수량을 모두 남겨 사후 분석이 가능하게 합니다.
+2. **검토/조정**: 담당자는 행사 계획, 신상품, 단종 예정 등을 반영해 수량을 수정합니다. 시스템이 MOQ·배수로 맞춘 수량(`system_adjusted_qty`)과 담당자 수정 수량(`manual_qty`)을 따로 남겨 "규칙이 바꾼 것"과 "사람이 바꾼 것"을 사후에 구분할 수 있게 합니다.
 3. **공급사별 묶음**: 같은 공급사, 같은 입고 창고, 같은 납기 희망일의 후보를 한 발주서로 묶습니다. 공급사 최소 발주 금액에 못 미치면 다음 발주일로 이월할지 경고합니다.
 4. **승인**: 유형과 금액에 따라 결재 단계를 둡니다.
 5. **확정/전송**: 발주 번호를 채번하고 공급사에 전송합니다. 전송 실패는 발주 상태가 아니라 연동 상태로 관리합니다.
@@ -75,12 +75,18 @@ flowchart TD
 시스템이 A 상품 120개 발주를 추천했지만 담당자가 다음 주 행사 계획을 반영해 200개로 수정하고 승인한 경우입니다.
 
 ```text
-권장 수량(suggested_qty)  = 120
-수정 수량(ordered_qty)    = 200   (권장 대비 166%)
-입수량 24, 박스 배수 올림 → 200 / 24 = 8.33 → 9 BOX = 216
-승인 규칙                 → 150% 초과 수정이므로 팀장 승인 필요
-최종 발주 수량            = 216, 수정 사유 = PROMOTION
+계산 필요 수량(suggested_qty)       = 110
+입수량 24, 배수 올림               → ceil(110 / 24) = 5 BOX = 120
+시스템 조정(system_adjusted_qty)    = 120, system_adjust_reason = MULTIPLE_UP
+
+담당자 입력                         = 200   (시스템 권장 대비 약 167%)
+입수량 24, 배수 올림               → 200 / 24 = 8.33 → 9 BOX = 216
+담당자 수정(manual_qty)             = 216, manual_reason = PROMOTION (권장 대비 180%)
+승인 규칙                          → 150% 초과 수정이므로 팀장 승인 필요
+발주 전환 수량                      = manual_qty 216
 ```
+
+발주 전환 수량은 `manual_qty`가 있으면 그 값, 없으면 `system_adjusted_qty`입니다. 담당자 입력도 배수에 맞춰 저장해야 공급사가 받을 수 없는 수량이 나가지 않습니다. 승인 규칙의 "권장 수량 대비"는 `system_adjusted_qty` 기준입니다.
 
 ## 데이터 설계 포인트
 
@@ -92,14 +98,27 @@ CREATE TABLE purchase_suggestions (
   warehouse_id     BIGINT       NOT NULL,
   supplier_id      BIGINT       NOT NULL,
   po_type          VARCHAR(20)  NOT NULL,          -- PERIODIC, AUTO 등
+  -- 계산 입력 ("왜 이만큼인가"를 설명하기 위한 스냅샷)
   stock_position   DECIMAL(18,3) NOT NULL,         -- 계산 시점 재고 포지션
-  suggested_qty    DECIMAL(18,3) NOT NULL,         -- 시스템 권장 수량
-  adjusted_qty     DECIMAL(18,3) NULL,             -- 담당자 수정 수량
-  adjust_reason    VARCHAR(30)  NULL,              -- PROMOTION, NEW_ITEM 등
+  avg_daily_demand_qty DECIMAL(18,3) NOT NULL,     -- 일 기준 수요 (demand_forecasts.base_daily_qty)
+  forecast_method  VARCHAR(20)  NOT NULL,          -- SMA7, WMA3W, NEW_ITEM_REF (demand_forecasts.method)
+  forecast_date    DATE         NOT NULL,          -- 사용한 예측의 계산 기준일
+  lead_time_days   DECIMAL(8,2) NOT NULL,          -- 적용 리드타임 (lead_time_masters.applied_lt_days)
+  review_cycle_days INT         NULL,              -- 정기발주 검토 주기 R
+  safety_stock_qty DECIMAL(18,3) NOT NULL,         -- 적용 안전재고
+  term_id          BIGINT       NULL,              -- 적용 공급 조건 (supplier_product_terms.term_id)
+  -- 수량 단계
+  suggested_qty    DECIMAL(18,3) NOT NULL,         -- 계산 필요 수량 (MOQ·배수 조정 전)
+  system_adjusted_qty DECIMAL(18,3) NOT NULL,      -- 시스템 조정 후 권장 수량
+  system_adjust_reason VARCHAR(30) NULL,           -- MULTIPLE_UP, ROUND_DOWN, MOQ_UP, MIN_AMOUNT_FILL (최종 수량을 정한 규칙)
+  manual_qty       DECIMAL(18,3) NULL,             -- 담당자 수정 수량 (배수 반영 후)
+  manual_reason    VARCHAR(30)  NULL,              -- PROMOTION, NEW_ITEM, DISCONTINUE 등
+  manual_by        BIGINT       NULL,
   suggestion_status VARCHAR(20) NOT NULL,          -- OPEN, CONVERTED, DISMISSED
   po_line_id       BIGINT       NULL,              -- 확정 시 연결된 발주 라인
   created_at       TIMESTAMP    NOT NULL,
-  UNIQUE (plan_date, product_id, warehouse_id)
+  UNIQUE (plan_date, product_id, warehouse_id),
+  CHECK (manual_qty IS NULL OR manual_reason IS NOT NULL)
 );
 ```
 
@@ -126,7 +145,7 @@ UPDATE purchase_suggestions
 ## 개발 체크리스트
 
 - [ ] 후보와 확정 발주를 별도 테이블로 두고 후보 전환을 조건부 UPDATE로 처리했는가
-- [ ] 권장 수량과 수정 수량, 수정 사유를 모두 저장하는가
+- [ ] 계산 입력(일 수요, 예측 방식, 리드타임, 적용 `term_id`)과 시스템 조정·담당자 수정 수량·사유를 구분해 저장하는가
 - [ ] 발주 유형별 승인 규칙이 코드가 아니라 설정으로 관리되는가
 - [ ] 공급사 전송 실패가 발주 상태를 오염시키지 않는가
 - [ ] 단종·발주 불가 상품과 계약 만료 공급사를 후보 단계에서 거르는가
