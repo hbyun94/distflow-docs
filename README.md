@@ -39,7 +39,7 @@ DistFlow는 이 흐름을 화면 단위가 아니라 **데이터와 상태가 �
 | 🗂️ **일관된 목차 구조** | 대분류(상단 메뉴) → 중분류(사이드바) → 문서 3단계. 시스템 이름이 아니라 업무 흐름으로 분류 |
 | 🧭 **흐름 시나리오** | 상품 하나·주문 하나를 끝까지 따라가는 문서 3개: 풀필먼트 전체 흐름(단계별 수불·재고 변화), 주문·결제·정산 금액 맞추기, 연동 데이터 명세(메시지 32개) |
 | 🧱 **DB·API까지 내려가는 설명** | 상태 전이도, SQL DDL, API 요청/응답, 검산한 수치 예시, 장애 케이스, 개발 체크리스트 |
-| 🔗 **문서 간 일관된 데이터 모델** | 테이블·컬럼·상태값을 전 문서에서 통일 (`stock_ledger`, `stock_reservations`, `interface_messages`, `po_line_id` 등) |
+| 🔗 **문서 간 일관된 데이터 모델** | [데이터 사전](https://distflow.dev/docs/dev-notes/data-dictionary) 한 곳에서 테이블·컬럼·상태값·수불 유형을 정의하고 전 문서가 따름 (`stock_snapshots`, `stock_ledger`, `interface_messages`, `settlement_lines` 등) |
 | 🤖 **RAG AI Guide** | 임베딩 + 키워드 하이브리드 검색(RRF) → Gemini가 문서 근거로만 답변하고 출처 표시, 무관한 질문은 Gemini 호출 전에 차단 |
 | 📏 **측정 기반 검색 개선** | 48문항 평가셋으로 측정 → 하이브리드 검색·기준점 조정 후 Recall@3 97.5% → 100%, 무관한 질문 거르기 0/8 → 8/8 → [과정과 결과](https://distflow.dev/docs/dev-notes/rag-ai-guide) |
 | 🧊 **Vector DB 없는 RAG** | 문서 chunk 임베딩을 정적 `vector-index.json`으로 빌드해 엣지 함수에서 직접 검색 (인프라 비용 0) |
@@ -103,7 +103,7 @@ flowchart LR
 | **물류** | 창고(WMS) · PDA · 배송 · 반품 | 입고 검수·적치, 피킹 방식·검수·패킹, 로케이션, 재고 이동, 실사, 확정 취소, PDA 스캔·동기화 큐·중복 방지, TMS·송장·배송 추적, 반품·교환·환불 |
 | **정산·마감** | 정산 · 마감 · ERP 회계 | 정산 기준일, 매출/매입 정산, PG·외부몰 대사, 플랫폼 수수료, 미수금 에이징, 세금계산서, 정산 주기와 지급(보류·상계), 일·월마감 잠금, 매입/매출 확정과 분개, 여신 한도 |
 | **연동** | 시스템 연동 · 연동 설계 | 연동 방식 비교, ERP-WMS, OMS-WMS, POS-ERP, 외부몰, 택배사, PG(망취소·웹훅 검증), EDI, 인터페이스 테이블·아웃박스, 멱등성, 재처리 |
-| **개발자노트** | 설계 · 재고·트랜잭션 · 운영 · AI | 상태값·테이블·API 설계, 재고 차감 시점 비교, 동시성 제어(조건부 UPDATE·락), 배치 재실행·중복 실행 방지, 대용량 성능, RAG 설계 |
+| **개발자노트** | 설계 · 재고·트랜잭션 · 운영 · AI | 데이터 사전(기준 정의), 상태값·테이블·API 설계, 재고 차감 시점 비교, 동시성 제어(조건부 UPDATE·락), 배치 재실행·중복 실행 방지, 대용량 성능, RAG 설계 |
 
 변경 이력은 사이트의 [업데이트 노트](https://distflow.dev/docs/update-notes/overview)에서 볼 수 있습니다.
 
@@ -199,7 +199,8 @@ npx wrangler pages dev build
 
 ### 문서 작성 규칙
 
-- 테이블·컬럼·상태값은 기존 문서의 이름을 따릅니다. 예: 상품 `product_id`, 발주 `po_id`/`po_line_id`, 수불부 `stock_ledger`, 연동 메시지 `interface_messages`(READY → PROCESSING → SUCCESS / FAILED → RETRY_WAITING, 중복 SKIPPED_DUPLICATE, 수동 종결 IGNORED).
+- 테이블·컬럼·상태값·수불 유형은 `docs/dev-notes/data-dictionary.md`(데이터 사전)를 따르고, 새 이름이 필요하면 데이터 사전에 먼저 추가합니다. SQL 예시는 PostgreSQL 기준입니다.
+- 주요 이름 예시: 상품 `product_id`, 발주 `po_id`/`po_line_id`, 수불부 `stock_ledger`, 연동 메시지 `interface_messages`(READY → PROCESSING → SUCCESS / FAILED → RETRY_WAITING, 중복 SKIPPED_DUPLICATE, 수동 종결 IGNORED).
 - Mermaid 라벨에 괄호·슬래시가 있으면 큰따옴표로 감쌉니다. 문법 오류는 빌드가 아니라 화면에서만 드러납니다.
 - 본문에서 `<`, `{` 같은 문자는 인라인 코드로 감쌉니다(MDX 파싱 오류 방지).
 - 수치 예시는 계산이 맞는지 검산합니다.

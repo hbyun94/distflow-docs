@@ -111,6 +111,7 @@ flowchart LR
 
 | 목적 | 추천 순서 |
 | --- | --- |
+| 테이블·상태값 이름의 기준을 알고 싶다 | [데이터 사전](./dev-notes/data-dictionary.md) |
 | 전체 구조를 먼저 잡고 싶다 | 이 문서 → [시스템 경계](./system-boundaries.md) → [SCM이란](./scm/overview.md) |
 | 한 건을 처음부터 끝까지 따라가 보고 싶다 | [풀필먼트 전체 흐름](./scenarios/fulfillment-flow.md) → [주문·결제·정산 금액 맞추기](./scenarios/order-payment-settlement.md) → [연동 데이터 명세](./scenarios/integration-data-spec.md) |
 | 재고 숫자가 왜 틀리는지 알고 싶다 | [재고 수불부](./inventory/stock-ledger.md) → [가용재고](./inventory/available-stock.md) → [장부재고와 실재고](./inventory/book-stock-vs-actual-stock.md) |

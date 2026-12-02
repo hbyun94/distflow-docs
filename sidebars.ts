@@ -162,7 +162,12 @@ const sidebars: SidebarsConfig = {
   ],
 
   devNotesSidebar: [
-    group('설계', ['dev-notes/status-design', 'dev-notes/table-design', 'dev-notes/api-design']),
+    group('설계', [
+      'dev-notes/data-dictionary',
+      'dev-notes/status-design',
+      'dev-notes/table-design',
+      'dev-notes/api-design',
+    ]),
     group('재고·트랜잭션', [
       'dev-notes/inventory-deduction-timing',
       'dev-notes/concurrency',
