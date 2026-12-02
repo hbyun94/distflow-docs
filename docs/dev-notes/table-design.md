@@ -171,7 +171,7 @@ CREATE TABLE stock_ledger (
   product_id BIGINT NOT NULL,
   warehouse_id BIGINT NOT NULL,
   location_id BIGINT NULL,
-  lot_no VARCHAR(50) NULL,
+  lot_no VARCHAR(50) NOT NULL DEFAULT '-',
   stock_status VARCHAR(20) NOT NULL DEFAULT 'AVAILABLE',
   movement_type VARCHAR(30) NOT NULL,
   qty DECIMAL(18, 3) NOT NULL,

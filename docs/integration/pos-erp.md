@@ -132,7 +132,7 @@ CREATE TABLE pos_sales (
   orig_sale_id     BIGINT       NULL,          -- 취소·반품의 원거래
   sold_at          TIMESTAMP    NOT NULL,      -- POS 판매 시각
   received_at      TIMESTAMP    NOT NULL,      -- ERP 수신 시각
-  total_amount     DECIMAL(18,2) NOT NULL,     -- 반품·취소는 음수
+  total_amount     DECIMAL(18,0) NOT NULL,     -- 반품·취소는 음수
   closing_id       BIGINT       NULL,          -- 반영된 매장 일마감
   UNIQUE (store_id, pos_no, business_date, receipt_no)
 );
@@ -142,10 +142,10 @@ CREATE TABLE pos_daily_summaries (
   store_id         BIGINT       NOT NULL,
   business_date    DATE         NOT NULL,
   receipt_count    INT          NOT NULL,      -- POS가 보고한 건수
-  net_amount       DECIMAL(18,2) NOT NULL,
-  card_amount      DECIMAL(18,2) NOT NULL,
-  cash_amount      DECIMAL(18,2) NOT NULL,
-  other_amount     DECIMAL(18,2) NOT NULL,
+  net_amount       DECIMAL(18,0) NOT NULL,
+  card_amount      DECIMAL(18,0) NOT NULL,
+  cash_amount      DECIMAL(18,0) NOT NULL,
+  other_amount     DECIMAL(18,0) NOT NULL,
   match_status     VARCHAR(20)  NOT NULL,      -- PENDING, MATCHED, DIFF
   UNIQUE (store_id, business_date)
 );

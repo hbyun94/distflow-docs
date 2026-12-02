@@ -139,7 +139,7 @@ CREATE TABLE supplier_product_terms (
 
 CREATE TABLE supplier_order_terms (
   supplier_id       BIGINT        PRIMARY KEY,
-  min_order_amount  DECIMAL(18,2) NOT NULL DEFAULT 0, -- 발주서 합계 최소 금액
+  min_order_amount  DECIMAL(18,0) NOT NULL DEFAULT 0, -- 발주서 합계 최소 금액
   min_order_boxes   INT           NULL,       -- 혼합 팔레트 등 박스 수 기준
   shortfall_policy  VARCHAR(20)   NOT NULL    -- CARRY_OVER, FILL_UP, ALLOW_WITH_FEE
 );

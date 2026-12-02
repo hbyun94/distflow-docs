@@ -89,19 +89,20 @@ create table stock_closing_balances (
   outbound_qty     numeric(18, 3) not null,      -- OUTBOUND_CONFIRM·OUTBOUND_CANCEL·TRANSFER_OUT·RETURN_TO_VENDOR 순감소 (양수로 저장)
   adjust_qty       numeric(18, 3) not null,      -- ADJUST_INCREASE·ADJUST_DECREASE·DISPOSAL 순증감 (stock-ledger.md 집계와 동일)
   status_move_qty  numeric(18, 3) not null,      -- STATUS_MOVE_OUT·STATUS_MOVE_IN 순증감 (상태별 행에서만 0이 아님)
+  conversion_qty   numeric(18, 3) not null,      -- REPACK_*·ASSEMBLY_* 순증감 (소분·세트 조립·해체)
   closing_qty      numeric(18, 3) not null,      -- 기말재고
   closing_amount   numeric(18, 2),               -- ERP 원가 계산 후 회신값
   last_ledger_id   bigint not null,              -- 스냅샷에 포함된 마지막 수불 id
   created_at       timestamp not null,
   unique (closing_period, product_id, warehouse_id, stock_status),
-  check (closing_qty = beginning_qty + inbound_qty - outbound_qty + adjust_qty + status_move_qty)
+  check (closing_qty = beginning_qty + inbound_qty - outbound_qty + adjust_qty + status_move_qty + conversion_qty)
 );
 ```
 
 설계 포인트는 다음과 같습니다.
 
 - 기말 수량만이 아니라 기초·입고·출고·조정·상태 이동을 함께 저장해야 보고서를 수불부 재집계 없이 만들 수 있고, check 제약으로 스냅샷 자체의 산술 오류를 막습니다.
-- 열 분류는 [재고 수불부](./stock-ledger.md)의 집계 쿼리와 맞춥니다. 폐기(`DISPOSAL`)는 출고가 아니라 `adjust_qty`에 넣고, 취소 유형은 원거래와 같은 열에 넣습니다. 스냅샷이 상태 단위라 정상 → 보류 같은 `STATUS_MOVE_*`는 행마다 0이 아니므로 `status_move_qty`로 따로 두고, 창고 합계에서는 상쇄됩니다. 같은 창고·상태 안의 `MOVE_*`는 합계 0이라 열을 두지 않습니다.
+- 열 분류는 [재고 수불부](./stock-ledger.md)의 집계 쿼리와 맞춥니다. 폐기(`DISPOSAL`)는 출고가 아니라 `adjust_qty`에 넣고, 취소 유형은 원거래와 같은 열에 넣습니다. 스냅샷이 상태 단위라 정상 → 보류 같은 `STATUS_MOVE_*`는 행마다 0이 아니므로 `status_move_qty`로 따로 두고, 창고 합계에서는 상쇄됩니다. 소분·세트 조립·해체(`REPACK_*`, `ASSEMBLY_*`)는 상품이 바뀌어 상품별로 상쇄되지 않으므로 `conversion_qty`로 따로 둡니다. 같은 창고·상태 안의 `MOVE_*`는 합계 0이라 열을 두지 않습니다.
 - 스냅샷 키는 창고·상태 단위로 둡니다. 로케이션·로트까지 마감하면 행 수가 지나치게 많아지고, 로케이션 이동은 회계상 의미가 없습니다. 로트 단위 추적이 규제상 필요한 품목만 별도 스냅샷을 둡니다.
 - `last_ledger_id`는 스냅샷이 어떤 수불까지 포함했는지 기록합니다. 기간 판단은 `posting_date`로 하지만, 재계산 시 경계를 검증하는 데 사용합니다.
 

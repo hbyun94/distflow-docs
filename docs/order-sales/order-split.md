@@ -132,10 +132,10 @@ CREATE TABLE fulfillment_orders (
   internal_cost_estimate DECIMAL(18,0) NOT NULL DEFAULT 0,-- 예상 운임
   merged_into_id         BIGINT        NULL,              -- 재병합 대상 FO
   version                INT           NOT NULL DEFAULT 0,
-  UNIQUE (fo_no),
-  INDEX idx_fo_order (order_id),
-  INDEX idx_fo_hold (fo_status, release_after)
+  UNIQUE (fo_no)
 );
+CREATE INDEX idx_fo_order ON fulfillment_orders (order_id);
+CREATE INDEX idx_fo_hold ON fulfillment_orders (fo_status, release_after);
 
 CREATE TABLE fulfillment_order_lines (
   id                   BIGINT PRIMARY KEY,
@@ -148,9 +148,9 @@ CREATE TABLE fulfillment_order_lines (
   reservation_id       BIGINT        NULL,                -- stock_reservations.id
   line_pay_amount      DECIMAL(18,0) NOT NULL,            -- 안분된 결제 금액
   UNIQUE (fulfillment_order_id, order_line_id),
-  INDEX idx_fol_order_line (order_line_id),
   CHECK (canceled_qty + shipped_qty <= qty)
 );
+CREATE INDEX idx_fol_order_line ON fulfillment_order_lines (order_line_id);
 ```
 
 활성 FO 라인 수량 합계(`MERGED`, `CANCELED` 제외)는 `order_lines.ordered_qty - canceled_qty`를 넘으면 안 됩니다. 여러 행에 걸친 조건이라 분할·병합·재할당은 `orders` 행을 잠근 뒤 검증합니다. `outbound_order_lines`는 `fulfillment_order_lines.id`를 참조해 주문 라인까지 역추적됩니다.

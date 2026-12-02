@@ -74,17 +74,25 @@ flowchart TD
 
 ## 상태 설계
 
+확정 취소는 원문서(입고·출고)의 상태를 바로 바꾸지 않고, 별도의 확정 취소 문서(`confirmation_cancels`)로 진행합니다. 원문서는 역분개가 끝날 때까지 `CONFIRMED`를 유지합니다.
+
 ```mermaid
 stateDiagram-v2
-  [*] --> CONFIRMED
-  CONFIRMED --> CANCEL_REQUESTED: 취소 요청
-  CANCEL_REQUESTED --> CANCEL_APPROVED: 승인
-  CANCEL_REQUESTED --> CONFIRMED: 반려
-  CANCEL_APPROVED --> CONFIRM_CANCELED: 역분개 완료
-  CONFIRM_CANCELED --> [*]
+  [*] --> REQUESTED
+  REQUESTED --> APPROVED: 승인
+  REQUESTED --> REJECTED: 반려
+  APPROVED --> COMPLETED: 역분개 완료
+  REJECTED --> [*]
+  COMPLETED --> [*]
 ```
 
-부분 취소는 문서 상태를 `CONFIRMED`로 유지하고 라인의 `canceled_qty`만 늘립니다. 문서 전체가 취소된 경우에만 `CONFIRM_CANCELED`로 바꿉니다. ERP 연동 상태는 업무 상태와 별도로 `erp_sync_status`에서 관리합니다.
+| 대상 | 상태 변화 |
+| --- | --- |
+| 확정 취소 문서 `confirmation_cancels.cancel_status` | `REQUESTED` → `APPROVED` → `COMPLETED`, 반려 시 `REJECTED` |
+| 원문서(전체 취소) | `CONFIRMED` → 역분개 완료 시 `CANCELED` |
+| 원문서(부분 취소) | `CONFIRMED` 유지, 라인의 `canceled_qty`만 증가 |
+
+출고 상태의 `CANCEL_REQUESTED`는 출고확정 전(피킹~패킹) 취소에만 쓰므로 확정 취소에는 쓰지 않습니다. ERP 연동 상태는 업무 상태와 별도로 `erp_sync_status`에서 관리합니다.
 
 ## 마감 이후와 ERP 연동 후 취소
 

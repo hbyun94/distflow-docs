@@ -149,7 +149,7 @@ CREATE TABLE stock_adjustments (                  -- 조정 전표
   source_id      BIGINT      NOT NULL,
   warehouse_id   BIGINT      NOT NULL,
   adjust_date    DATE        NOT NULL,            -- 회계 귀속일
-  total_amount   DECIMAL(18,2) NOT NULL,
+  total_amount   DECIMAL(18,0) NOT NULL,
   erp_sync_status VARCHAR(20) NOT NULL DEFAULT 'PENDING'
 );
 ```

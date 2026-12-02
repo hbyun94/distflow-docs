@@ -114,7 +114,7 @@ CREATE TABLE orders (
   customer_id       BIGINT       NULL,
   ordered_at        TIMESTAMP    NOT NULL,          -- 채널 주문 시각
   paid_at           TIMESTAMP    NULL,
-  total_pay_amount  DECIMAL(18,2) NOT NULL,
+  total_pay_amount  DECIMAL(18,0) NOT NULL,
   version           INT          NOT NULL DEFAULT 0,
   UNIQUE (order_no),
   UNIQUE (channel_id, external_order_no)            -- 중복 주문 방지
@@ -127,7 +127,7 @@ CREATE TABLE order_lines (
   product_id        BIGINT       NOT NULL,
   ordered_qty       DECIMAL(18,3) NOT NULL,
   canceled_qty      DECIMAL(18,3) NOT NULL DEFAULT 0,
-  pay_amount        DECIMAL(18,2) NOT NULL,
+  pay_amount        DECIMAL(18,0) NOT NULL,
   parent_line_id    BIGINT       NULL,              -- 세트 분해 시 원 라인
   UNIQUE (order_id, external_line_no, product_id)
 );

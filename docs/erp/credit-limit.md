@@ -131,9 +131,9 @@ CREATE TABLE credit_reservations (
   status          VARCHAR(20)   NOT NULL,             -- RESERVED / SHIPPED / RELEASED
   override_id     BIGINT        NULL,                 -- 초과 승인 건
   created_at      TIMESTAMP     NOT NULL,
-  UNIQUE (order_id),                                  -- 주문당 1건, 재시도 멱등
-  INDEX idx_cr_partner (partner_id, status)
+  UNIQUE (order_id) -- 주문당 1건, 재시도 멱등
 );
+CREATE INDEX idx_cr_partner ON credit_reservations (partner_id, status);
 
 -- 한도 점유: 영향 행 수가 0이면 한도 초과
 UPDATE partner_credit_exposures

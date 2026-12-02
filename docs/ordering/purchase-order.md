@@ -103,7 +103,7 @@ CREATE TABLE purchase_orders (
   currency          CHAR(3)      NOT NULL DEFAULT 'KRW',
   payment_terms     VARCHAR(30)  NULL,              -- 월말 마감 익월 말 지급 등
   revision_no       INT          NOT NULL DEFAULT 0,
-  total_amount      DECIMAL(18,2) NOT NULL DEFAULT 0,
+  total_amount      DECIMAL(18,0) NOT NULL DEFAULT 0,
   approved_by       VARCHAR(50)  NULL,
   approved_at       TIMESTAMP    NULL,
   sent_at           TIMESTAMP    NULL,

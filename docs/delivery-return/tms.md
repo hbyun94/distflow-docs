@@ -117,7 +117,7 @@ CREATE TABLE shipments (
   last_event_at      TIMESTAMP    NULL,          -- 현재 상태를 만든 추적 이벤트의 event_at (같은 순서값 비교용)
   box_weight_kg      DECIMAL(8,2) NULL,
   volume_weight_kg   DECIMAL(8,2) NULL,
-  freight_amount     DECIMAL(18,2) NULL,         -- 택배사 청구 예정 운임
+  freight_amount     DECIMAL(18,0) NULL,         -- 택배사 청구 예정 운임
   shipped_out_at     TIMESTAMP    NULL,          -- WMS 출고확정 시각
   picked_up_at       TIMESTAMP    NULL,          -- 택배사 집화 시각 (주문 SHIPPING 기준)
   delivered_at       TIMESTAMP    NULL,

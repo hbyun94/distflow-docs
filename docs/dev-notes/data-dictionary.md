@@ -14,16 +14,16 @@ description: 문서 전체에서 쓰는 테이블·컬럼·상태값·수불 유
 
 | 대상 | 규칙 | 예시 |
 | --- | --- | --- |
-| PK | `id BIGINT` | `purchase_orders.id` |
+| PK | `id BIGINT` (새 테이블 기준. 일부 기존 문서의 `<엔터티>_id` PK도 의미는 같음) | `purchase_orders.id` |
 | FK | `<테이블 단수>_id BIGINT` | `product_id`, `warehouse_id`, `outbound_order_line_id` |
 | 수량 | `*_qty DECIMAL(18,3)`, 기준 단위로 환산해 저장 | `on_hand_qty`, `confirmed_qty` |
-| 금액 | `*_amount DECIMAL(18,2)` | `supply_amount`, `vat_amount` |
+| 금액 | 원화 금액 `*_amount DECIMAL(18,0)`(원 단위 정수). 단가·외화·비율처럼 소수가 필요한 값만 소수 자릿수 지정 | `supply_amount`, `vat_amount` |
 | 시각 | `*_at TIMESTAMP` | `occurred_at`, `confirmed_at` |
 | 업무 귀속일 | `posting_date DATE` (수불·전표의 마감 기준) | `stock_ledger.posting_date` |
 | 정산 기준일 | `basis_date DATE` (`biz_date` 쓰지 않음) | `settlement_lines.basis_date` |
 | 로트 | `lot_no VARCHAR(50) NOT NULL DEFAULT '-'` | 로트 미관리 품목도 NULL이 아닌 `'-'` |
 | 채널 | FK는 `channel_id BIGINT`, 사람이 읽는 값은 `channel_code` | 두 개념을 한 컬럼에 섞지 않음 |
-| 상태 컬럼 | `VARCHAR(20~30)`, 대문자 스네이크 케이스 값 | `REQUESTED`, `PARTIALLY_SHIPPED` |
+| 상태 컬럼 | `VARCHAR(20~30)`, 대문자 스네이크 케이스 값. 컬럼명은 도메인을 드러내는 이름(`order_status`, `outbound_status`, `delivery_status`) | `REQUESTED`, `PARTIALLY_SHIPPED` |
 
 로트를 NULL로 두면 `(product_id, warehouse_id, location_id, lot_no, stock_status)` 유니크 키에서 NULL끼리 같은 값으로 취급되지 않아 같은 차원의 행이 두 개 생길 수 있습니다. 그래서 미관리 품목은 `'-'`로 고정합니다.
 
@@ -127,7 +127,7 @@ flowchart LR
 
 `AUTHORIZED`, `CAPTURED`는 쓰지 않습니다. 상세는 [PG 연동](../integration/payment-gateway.md)을 참고합니다.
 
-### 출고 (outbound_orders.status)
+### 출고 (outbound_orders.outbound_status)
 
 | 상태값 | 의미 | 다음 상태 |
 | --- | --- | --- |
@@ -137,11 +137,11 @@ flowchart LR
 | `PICKED` | 피킹 완료 | `PACKED`(검수를 따로 두면 `INSPECTING`), `CANCEL_REQUESTED` |
 | `INSPECTING` | 검수 중 (검수를 별도 단계로 둘 때만) | `PACKED`, `CANCEL_REQUESTED` |
 | `PACKED` | 패킹 완료 | `CONFIRMED`, `CANCEL_REQUESTED` |
-| `CONFIRMED` | 출고확정, 재고 차감 | 종료(취소 불가, 반품 또는 확정 취소 `OUTBOUND_CANCEL`) |
+| `CONFIRMED` | 출고확정, 재고 차감 | `CANCELED`(확정 취소 역분개 완료 시만). 일반 취소 불가, 반품 또는 확정 취소 |
 | `CANCEL_REQUESTED` | 작업 중 취소, 피킹분 원위치 작업 진행 | `CANCELED` |
 | `CANCELED` | 출고 취소 완료 | 종료 |
 
-주문 상태에 `PICKING`, `OUTBOUND_CONFIRMED` 같은 출고 작업 상태를 섞지 않습니다. 상세는 [WMS 출고 프로세스](../wms/outbound.md)와 [확정 취소](../wms/confirmation-cancel.md)를 참고합니다.
+출고확정 이후 되돌리는 확정 취소는 출고 상태가 아니라 별도 확정 취소 문서(`confirmation_cancels.cancel_status`: `REQUESTED` → `APPROVED` → `COMPLETED`, 반려 `REJECTED`)로 진행하고, 전체 역분개가 끝나면 출고가 `CONFIRMED` → `CANCELED`가 됩니다. 주문 상태에 `PICKING`, `OUTBOUND_CONFIRMED` 같은 출고 작업 상태를 섞지 않습니다. 상세는 [WMS 출고 프로세스](../wms/outbound.md)와 [확정 취소](../wms/confirmation-cancel.md)를 참고합니다.
 
 ### 입고 (inbound_orders.inbound_status)
 
@@ -217,7 +217,7 @@ flowchart LR
 | `DELIVERED` | 배송완료 | 종료 |
 | `RETURNED_TO_SENDER` | 발송지 반송 | 종료 |
 
-배송 상태 `IN_TRANSIT`은 택배 간선 이동을 뜻하며, 창고 간 이동 중인 재고 상태 `IN_TRANSIT`과는 다른 축입니다. 상세는 [택배사 연동](../integration/courier.md)과 [배송 추적](../delivery-return/delivery-tracking.md)을 참고합니다.
+집화 전 송장 취소는 상태값을 두지 않고 `shipments.canceled_at`과 송장 취소 이력으로 표현하고, 반송이 진행 중인 구간은 `DELIVERY_FAILED`를 유지하며 원본 이벤트만 이력에 쌓습니다. 배송 상태 `IN_TRANSIT`은 택배 간선 이동을 뜻하며, 창고 간 이동 중인 재고 상태 `IN_TRANSIT`과는 다른 축입니다. 상세는 [택배사 연동](../integration/courier.md)과 [배송 추적](../delivery-return/delivery-tracking.md)을 참고합니다.
 
 ### 그 밖의 상태값
 

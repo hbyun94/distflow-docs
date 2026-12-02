@@ -155,9 +155,9 @@ CREATE TABLE order_cancel_requests (
   calc_snapshot      JSON          NOT NULL,          -- 안분·쿠폰 재계산 근거
   idempotency_key    VARCHAR(100)  NOT NULL,
   requested_at       TIMESTAMP     NOT NULL,
-  UNIQUE (idempotency_key),
-  INDEX idx_ocr_order (order_id)
+  UNIQUE (idempotency_key)
 );
+CREATE INDEX idx_ocr_order ON order_cancel_requests (order_id);
 
 CREATE TABLE order_cancel_lines (
   id                 BIGINT PRIMARY KEY,

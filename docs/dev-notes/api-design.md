@@ -34,7 +34,7 @@ sidebar_label: API 설계
 | `POST /api/orders/{id}/cancel` | `OUTBOUND_REQUESTED`, `OUTBOUND_IN_PROGRESS` | `CANCEL_REQUESTED` | WMS 출고 취소 요청, `CANCEL_RESULT` 성공 수신 후 예약 해제·PG 취소, `CANCELED` |
 | `POST /api/outbounds/{id}/confirm` | `PACKED` | `CONFIRMED` | `OUTBOUND_CONFIRM` 수불, 예약 소진, ERP 실적 |
 | `POST /api/inbounds/{id}/confirm` | 검수 완료 | 확정 | `INBOUND_CONFIRM` 수불, 발주 잔량 갱신 |
-| `POST /api/outbounds/{id}/confirm-cancel` | `CONFIRMED` | `CANCEL_REQUESTED` | 승인 후 역수불 |
+| `POST /api/outbounds/{id}/confirm-cancel` | `CONFIRMED` | 확정 취소 문서 `REQUESTED` 생성(출고는 `CONFIRMED` 유지, 역분개 완료 시 `CANCELED`) | 승인 후 역수불 |
 | `POST /api/returns/{id}/inspect` | `ARRIVED` | `INSPECTED` | 등급별 `RETURN_INBOUND` |
 | `POST /api/interfaces/{id}/retry` | `FAILED`, `RETRY_WAITING` | `READY` | `retry_count` 초기화, `interface_retry_logs`에 `MANUAL_RETRY` 이력 |
 

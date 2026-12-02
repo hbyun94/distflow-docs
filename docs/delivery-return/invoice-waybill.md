@@ -114,17 +114,7 @@ stateDiagram-v2
 `waybills` 기본 구조는 [택배사 연동](../integration/courier.md)과 같고, 합포장 연결과 출력 이력을 추가로 둡니다.
 
 ```sql
-CREATE TABLE shipment_lines (
-  id                 BIGINT PRIMARY KEY,
-  shipment_id        BIGINT        NOT NULL,
-  order_id           BIGINT        NOT NULL,    -- 합포장 시 주문이 여럿
-  order_line_id      BIGINT        NOT NULL,
-  outbound_order_line_id BIGINT     NOT NULL,    -- WMS 출고 라인
-  product_id         BIGINT        NOT NULL,
-  qty                DECIMAL(18,3) NOT NULL,
-  UNIQUE (shipment_id, outbound_order_line_id)
-);
-CREATE INDEX idx_sl_order_line ON shipment_lines (order_line_id);
+-- shipment_lines(송장 박스 ↔ 주문·출고 라인 연결)의 정식 정의는 TMS 문서 참고
 
 CREATE TABLE waybill_print_logs (
   id             BIGINT PRIMARY KEY,
@@ -138,7 +128,7 @@ CREATE TABLE waybill_print_logs (
 );
 ```
 
-`shipments`에는 합포장 그룹 키(`combine_key`)를 두고, 같은 키로 묶인 주문들을 `shipment_lines`의 `order_id`로 역추적합니다.
+`shipment_lines`의 정식 정의는 [TMS](./tms.md)에 있습니다. 합포장 그룹과 키(`combine_key`)는 [합포장](../order-sales/combined-shipping.md)의 `combine_groups`에서 관리하고, 한 송장에 묶인 주문은 `shipment_lines`의 `order_id`로 역추적합니다.
 
 ## 예외·장애 케이스
 

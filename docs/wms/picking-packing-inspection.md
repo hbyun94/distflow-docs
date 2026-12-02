@@ -82,7 +82,7 @@ stateDiagram-v2
   PACKED --> [*]
 ```
 
-위 상태는 피킹·검수 작업(태스크) 단위 상태입니다. 출고 헤더(`outbound_orders.status`)는 이와 별도로 `PICKING → PICKED → (INSPECTING) → PACKED → CONFIRMED`로 진행하며, 출고확정은 출고 상태 `CONFIRMED`로만 표현합니다([출고 프로세스](./outbound.md)).
+위 상태는 피킹·검수 작업(태스크) 단위 상태입니다. 출고 헤더(`outbound_orders.outbound_status`)는 이와 별도로 `PICKING → PICKED → (INSPECTING) → PACKED → CONFIRMED`로 진행하며, 출고확정은 출고 상태 `CONFIRMED`로만 표현합니다([출고 프로세스](./outbound.md)).
 
 ## PDA 스캔이 필요한 위치
 

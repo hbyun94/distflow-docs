@@ -132,9 +132,9 @@ CREATE TABLE combine_groups (
   outbound_order_id  BIGINT       NULL,
   shipment_id        BIGINT       NULL,
   version            INT          NOT NULL DEFAULT 0,
-  UNIQUE (group_no),
-  INDEX idx_cg_key (combine_key, warehouse_id, group_status)
+  UNIQUE (group_no)
 );
+CREATE INDEX idx_cg_key ON combine_groups (combine_key, warehouse_id, group_status);
 
 CREATE TABLE combine_group_members (
   id                    BIGINT PRIMARY KEY,
@@ -147,9 +147,9 @@ CREATE TABLE combine_group_members (
   fee_refund_executed   DECIMAL(18,0) NOT NULL DEFAULT 0,
   joined_at             TIMESTAMP     NOT NULL,
   left_at               TIMESTAMP     NULL,
-  UNIQUE (combine_group_id, fulfillment_order_id),
-  INDEX idx_cgm_fo (fulfillment_order_id, member_status)
+  UNIQUE (combine_group_id, fulfillment_order_id)
 );
+CREATE INDEX idx_cgm_fo ON combine_group_members (fulfillment_order_id, member_status);
 
 CREATE TABLE channel_waybill_uploads (
   id             BIGINT PRIMARY KEY,

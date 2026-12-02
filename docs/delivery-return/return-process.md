@@ -82,7 +82,7 @@ stateDiagram-v2
   EXCHANGE_REQUESTED --> CLOSED
 ```
 
-WMS 반품 입고 상태(`EXPECTED`, `ARRIVED`, `INSPECTING`, `CONFIRMED`)와 OMS 반품 상태는 별개입니다. OMS의 `ARRIVED`, `INSPECTED`는 WMS 이벤트를 받아 바뀝니다.
+WMS 반품 입고 상태(`EXPECTED`, `ARRIVED`, `UNIDENTIFIED`, `INSPECTING`, `INSPECTED`, `CONFIRMED`, `CANCELED`)와 OMS 반품 상태는 별개입니다([반품 입고(WMS)](../wms/return-process.md) 참고). OMS의 `ARRIVED`, `INSPECTED`는 WMS 이벤트를 받아 바뀝니다.
 
 ## 반품 관리번호와 원주문 연결
 
